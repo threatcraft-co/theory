@@ -573,7 +573,15 @@ Both commands run your Sigma rules against the recorded attack logs SigmaHQ publ
 
 Where a public SigmaHQ rule is proven for a technique you are missing, it is suggested. Without `--rules`, `coverage` measures SigmaHQ's public rules instead of yours.
 
-Limits: "proven" means the rule caught at least one real example. It says nothing about false positives, or whether your SIEM collects those logs. Only Windows recordings exist today, so rules for cloud, Linux, macOS and network logs are reported as `unsupported`. Add `--json` for scripts, or `--strict` on `test-rules` to fail a CI job.
+To keep a proven rule, save it to your own rules repository:
+
+```bash
+theory save-rule --actor APT28 --technique T1003.003 --repo ~/my-detections
+```
+
+This makes one commit on a new branch, holding the rule and a page of evidence: why it matters, which recorded events it fired on, and what the test does not show. Your files and current branch stay as they are, and nothing is pushed. Use `--rule FILE` to save a rule of your own. A rule that is not proven for the technique is refused.
+
+Limits: "proven" means the rule caught at least one real example. Techniques come from SigmaHQ's tags, and one recording can carry several, so read the matched event before relying on it. It says nothing about false positives, or whether your SIEM collects those logs. Only Windows recordings exist today, so rules for cloud, Linux, macOS and network logs are reported as `unsupported`. Add `--json` for scripts, or `--strict` on `test-rules` to fail a CI job.
 
 ### Reports and starter rules
 

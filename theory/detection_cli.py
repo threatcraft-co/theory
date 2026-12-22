@@ -3,8 +3,9 @@ theory.detection_cli
 --------------------
     theory coverage --actor APT28 --rules ~/my-rules
     theory test-rules ~/my-rules
+    theory save-rule --actor APT28 --technique T1003.003 --repo ~/my-rules
 
-Both run offline once `theory --update-bundles` and the SigmaHQ clone are in
+All run offline once `theory --update-bundles` and the SigmaHQ clone are in
 place. Exit code: 0 on success, 1 when a rule fails under --strict, 2 when
 the command could not run.
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sys
 from collections import Counter
 from pathlib import Path
@@ -36,6 +38,15 @@ def main(argv: list[str]) -> int:
     testing.add_argument("--json", action="store_true", help="print JSON")
     testing.add_argument("--strict", action="store_true",
                          help="exit 1 if any rule is invalid or fires on nothing it could have caught")
+
+    saving = commands.add_parser(
+        "save-rule", help="commit a proven rule and its evidence to a new branch of a local Git repository")
+    saving.add_argument("--actor", required=True)
+    saving.add_argument("--technique", required=True, metavar="ID", help="for example T1003.003")
+    saving.add_argument("--repo", required=True, type=Path, metavar="PATH", help="your local Git repository")
+    saving.add_argument("--rule", dest="rules", type=Path, metavar="FILE",
+                        help="your own rule. Without it, the best proven SigmaHQ rule is used")
+    saving.add_argument("--json", action="store_true", help="print JSON")
     args = parser.parse_args(argv)
 
     try:
@@ -55,7 +66,8 @@ def main(argv: list[str]) -> int:
         return _fail("This SigmaHQ copy has no recorded attack logs. Run: theory --update-bundles")
 
     try:
-        code = _coverage(args, repo) if args.command == "coverage" else _test_rules(args, repo)
+        run = {"coverage": _coverage, "test-rules": _test_rules, "save-rule": _save_rule}[args.command]
+        code = run(args, repo)
         sys.stdout.flush()
         return code
     except BrokenPipeError:               # output piped into something like `head`
@@ -136,6 +148,57 @@ def _test_rules(args: argparse.Namespace, repo: Path) -> int:
             print(f"  {rule.outcome:<12} {_plain(rule.path)}\n  {'':<12} {_plain(rule.detail)}")
         print("\n" + ", ".join(f"{counts[o]} {o}" for o in reversed(order) if counts[o]) + "\n")
     return 1 if args.strict and (counts[cov.INVALID] or counts[cov.SILENT]) else 0
+
+
+def _save_rule(args: argparse.Namespace, repo: Path) -> int:
+    from theory._cli import _collect_and_map
+    from theory.detection import coverage as cov
+    from theory.detection.save import SaveError, save_rule
+
+    wanted = args.technique.strip().upper()
+    profile = _collect_and_map(args.actor, "mitre") or {}
+    technique = next(
+        (t for t in profile.get("techniques") or [] if str(t.get("technique_id")).upper() == wanted), None)
+    if technique is None:
+        return _fail(f"{wanted} is not a known technique of {args.actor!r}. List them with: "
+                     f"theory coverage --actor {args.actor!r} --json")
+
+    library, recordings = cov.load_library(repo)
+    if args.rules is None:
+        candidates = [r for r in library if wanted in r.techniques]
+        [item] = cov.cover([technique], [], cov.test_rules(candidates, recordings))
+        rule = item.suggestion
+        if rule is None:
+            return _fail(f"No public rule is proven for {wanted}. Test one of your own with --rule FILE")
+        source = repo / rule.path
+    else:
+        if not args.rules.is_file():
+            return _fail(f"--rule takes one rule file: {args.rules}")
+        rules = cov.test_rules(cov.load_rules(args.rules), recordings)
+        if not rules:
+            return _fail(f"Not a Sigma rule: {args.rules}")
+        rule, source = rules[0], args.rules
+
+    try:
+        saved = save_rule(
+            args.repo, rule, source, technique, str(profile.get("actor_name") or args.actor),
+            recordings, repo, public=args.rules is None,
+        )
+    except SaveError as exc:
+        return _fail(str(exc))
+
+    if args.json:
+        print(json.dumps({
+            "repository": str(saved.repository), "branch": saved.branch, "commit": saved.commit,
+            "rule_path": saved.rule_path, "evidence_path": saved.evidence_path, "rule": _rule_json(rule),
+        }, indent=2))
+        return 0
+    print(f"\nSaved to the new branch {saved.branch}\n")
+    print(f"  Rule      {saved.rule_path}   {_plain(rule.title)}")
+    print(f"  Evidence  {saved.evidence_path}   {_plain(rule.detail)}")
+    print("\nYour files and current branch are unchanged, and nothing was pushed. Review it with:\n")
+    print(f"  git -C {shlex.quote(str(saved.repository))} show {saved.branch}\n")
+    return 0
 
 
 def _rule_json(rule: Any) -> dict[str, Any]:
