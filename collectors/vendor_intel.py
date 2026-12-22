@@ -45,7 +45,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from theory.safe_http import urlopen
 from urllib.error import HTTPError, URLError
 
 # Hardened XML parser. defusedxml.ElementTree mirrors the stdlib

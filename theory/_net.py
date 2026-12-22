@@ -30,6 +30,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from theory import safe_http
+
 logger = logging.getLogger(__name__)
 
 USER_AGENT = (
@@ -68,7 +70,7 @@ def fetch_bytes(
     try:
         # urlopen raises HTTPError for 4xx/5xx, which is the behaviour the
         # old `curl` call was missing.
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - https enforced above
+        with safe_http.urlopen(req, timeout=timeout) as resp:
             body = resp.read(max_bytes + 1)
     except urllib.error.HTTPError as exc:
         raise DownloadError(f"HTTP {exc.code} from {url}") from exc

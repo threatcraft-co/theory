@@ -42,6 +42,8 @@ import urllib.request
 from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import urlencode, urlsplit
 
+from theory import safe_http
+
 logger = logging.getLogger(__name__)
 
 USER_AGENT = (
@@ -59,7 +61,7 @@ DEFAULT_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 # Single seam for tests. Looked up at call time, so patching
 # `theory.http_client._urlopen` affects every client.
-_urlopen = urllib.request.urlopen
+_urlopen = safe_http.urlopen
 
 
 # ---------------------------------------------------------------------------
@@ -234,13 +236,15 @@ class HttpClient:
         wait_for = timeout if timeout is not None else self.timeout
         safe = _safe_url(url)
 
+        options = {} if self.require_https else {"allow_http": True}
+
         last: HttpError | None = None
         for attempt in range(1, self.attempts + 1):
             req = urllib.request.Request(url, data=data, headers=request_headers, method=method)
             logger.debug("%s %s (attempt %d/%d)", method, safe, attempt, self.attempts)
             retry_after: float | None = None
             try:
-                with _urlopen(req, timeout=wait_for) as resp:  # noqa: S310 - scheme checked above
+                with _urlopen(req, timeout=wait_for, **options) as resp:
                     body = resp.read(limit + 1)
                 if len(body) > limit:
                     raise BadResponse(
@@ -249,6 +253,8 @@ class HttpClient:
                 return body
             except BadResponse:
                 raise
+            except safe_http.BlockedRequest as exc:
+                raise HttpError(f"refused {safe}: {exc.reason}", url=url) from exc
             except urllib.error.HTTPError as exc:
                 retry_after = _retry_after(exc)
                 last = _classify_status(exc.code, url, retry_after)

@@ -26,8 +26,11 @@ prompt to an attacker, and start pipeline runs.
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import json
 import logging
+import re
 import secrets
 import uuid
 from datetime import datetime, timezone
@@ -69,7 +72,10 @@ ENV_FILE = PROJECT_ROOT / ".env"
 app = FastAPI(
     title="THEORY",
     description="Local threat-intelligence dossier generator",
-    docs_url="/api/docs",
+    # The bundled docs page loads its scripts from a public CDN. THEORY's pages
+    # load nothing from anywhere else, so the page and schema are off.
+    docs_url=None,
+    openapi_url=None,
     redoc_url=None,
 )
 
@@ -94,11 +100,9 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 class _ApiGuard(BaseHTTPMiddleware):
     """Token, origin and content-type checks for /api/ routes."""
 
-    _PUBLIC_PATHS = frozenset({"/api/docs", "/api/openapi.json"})
-
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
-        if not path.startswith("/api/") or path in self._PUBLIC_PATHS:
+        if not path.startswith("/api/"):
             return await call_next(request)
 
         origin = request.headers.get("origin")
@@ -129,6 +133,44 @@ class _ApiGuard(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+def _page_csp(html: str) -> str:
+    """Policy for the app page: only the script it shipped with may run.
+
+    The script is allowed by hash rather than 'unsafe-inline', so markup
+    injected through feed data cannot execute even if escaping is missed.
+    """
+    scripts = _SCRIPT_RE.findall(html)
+    hashes = " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'"
+        for s in scripts
+    )
+    return (
+        "default-src 'none'; connect-src 'self'; img-src 'self' data:; font-src 'self'; "
+        f"style-src 'self' 'unsafe-inline'; script-src 'self' {hashes}; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+
+
+class _SecurityHeaders(BaseHTTPMiddleware):
+    """Headers for every response, including errors and downloads."""
+
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault(
+            "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'",
+        )
+        return response
+
+
+_SCRIPT_RE = re.compile(r"<script>(.*?)</script>", re.DOTALL)
+
+
 def _is_local_origin(origin: str) -> bool:
     from urllib.parse import urlsplit
     try:
@@ -139,6 +181,9 @@ def _is_local_origin(origin: str) -> bool:
 
 
 app.add_middleware(_ApiGuard)
+
+# Added last, so it is outermost and also covers refusals from the guards above.
+app.add_middleware(_SecurityHeaders)
 
 # ---------------------------------------------------------------------------
 # In-memory job registry
@@ -192,7 +237,7 @@ def _read_env() -> dict[str, str]:
     return env
 
 
-_ENV_KEY_RE = __import__("re").compile(r"^[A-Z][A-Z0-9_]{0,63}$")
+_ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 
 
 def _validate_env_value(value: str) -> str:
@@ -253,7 +298,7 @@ def _env_line(key: str, value: str) -> str:
     return f"{key}={value}"
 
 
-_SAFE_NAME_RE = __import__("re").compile(r"^[A-Za-z0-9._-]+$")
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def _safe_output_path(*parts: str) -> Path:
@@ -743,7 +788,8 @@ async def serve_frontend(full_path: str):
     """Catch-all: serve the SPA index.html for any non-API route."""
     index = STATIC_DIR / "index.html"
     if index.is_file():
-        return HTMLResponse(content=index.read_text())
+        page = index.read_text(encoding="utf-8")
+        return HTMLResponse(content=page, headers={"Content-Security-Policy": _page_csp(page)})
     return HTMLResponse(
         content="<pre>THEORY\n\nFrontend not found.\nPlace index.html in server/static/</pre>",
         status_code=200,

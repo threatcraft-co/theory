@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Every outbound request goes through `theory.safe_http`. It refuses private, loopback and
+  cloud-metadata addresses (checked on the address actually connected to), refuses non-https
+  redirects, and drops API keys and cookies when a redirect leaves the original site.
+- `theory ask` marks lookup results as untrusted text before the model sees them.
+- `THEORY_LLM=local` no longer contacts an `OLLAMA_HOST` on another machine. Set
+  `THEORY_LLM=cloud` to use one.
+- The web UI sends a strict content security policy: only the script THEORY shipped can run. The
+  `/api/docs` page is gone, because it loaded scripts from a public CDN.
+- GitHub Actions are pinned to exact commits. The unused `requests` dependency was removed.
+
+### Changed
+
+- Three vendor feeds that were configured as `http://` now use `https://`.
+
 ### Fixed
 
 - `--update-bundles`, `theory diff`, coverage-gap reports, Sigma skeletons and the web UI now

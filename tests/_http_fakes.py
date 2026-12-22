@@ -72,7 +72,7 @@ def seam(*responses, repeat_last: bool = False):
     """
     queue = list(responses)
 
-    def fake(req, timeout=None):
+    def fake(req, timeout=None, **_options):
         if not queue:
             raise AssertionError(f"unexpected request: {req.get_method()} {req.full_url}")
         item = queue[0] if (repeat_last and len(queue) == 1) else queue.pop(0)

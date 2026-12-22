@@ -60,7 +60,7 @@ sources:
 
   - name: Google Project Zero
     url: https://googleprojectzero.blogspot.com
-    rss: http://googleprojectzero.blogspot.com/feeds/posts/default
+    rss: https://googleprojectzero.blogspot.com/feeds/posts/default
     type: rss
     tier: 2
     apt_focus: false
@@ -96,7 +96,7 @@ sources:
 
   - name: Cisco Talos Intelligence
     url: https://blog.talosintelligence.com
-    rss: http://feeds.feedburner.com/feedburner/Talos
+    rss: https://feeds.feedburner.com/feedburner/Talos
     type: rss
     tier: 2
     apt_focus: true
@@ -231,7 +231,7 @@ sources:
 
   - name: Positive Technologies Research
     url: https://www.ptsecurity.com/ww-en/analytics/
-    rss: http://feeds.feedburner.com/positiveTechnologiesResearchLab
+    rss: https://feeds.feedburner.com/positiveTechnologiesResearchLab
     type: rss
     tier: 2
     apt_focus: true

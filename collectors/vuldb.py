@@ -35,7 +35,9 @@ import time
 from datetime import datetime, timezone, timedelta
 from typing import Any
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from theory.safe_http import urlopen
 from urllib.error import HTTPError, URLError
 
 from collectors.base import BaseCollector
