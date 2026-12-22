@@ -236,12 +236,12 @@ def cmd_list_actors() -> None:
 def cmd_update_bundles() -> None:
     """Refresh the ATT&CK bundle and clear stale caches."""
     import subprocess
-    from pathlib import Path
 
     from theory._net import (
         DownloadError, download_json,
         validate_attack_bundle, validate_kev_catalog, validate_misp_galaxy,
     )
+    from theory.paths import cache_path
 
     try:
         from rich.console import Console
@@ -258,8 +258,7 @@ def cmd_update_bundles() -> None:
     _print("\nTHEORY — Update Bundles\n", "bold cyan")
 
     # 1. ATT&CK bundle
-    bundle_path = Path(".cache/enterprise-attack.json")
-    bundle_path.parent.mkdir(exist_ok=True)
+    bundle_path = cache_path("enterprise-attack.json")
     url = (
         "https://github.com/mitre-attack/attack-stix-data/raw/master/"
         "enterprise-attack/enterprise-attack.json"
@@ -277,7 +276,7 @@ def cmd_update_bundles() -> None:
         _print("  The existing bundle (if any) was left untouched.", "dim")
 
     # 2. Update Sigma repo (fetch + reset to handle force-pushes)
-    sigma_repo = Path(".cache/sigma-repo")
+    sigma_repo = cache_path("sigma-repo")
     if sigma_repo.exists():
         _print("  Updating Sigma rules…", "dim")
         import subprocess as _sp
@@ -300,7 +299,7 @@ def cmd_update_bundles() -> None:
         _print("  ✓ Sigma repo not yet cloned — will clone on next --sources sigma run", "dim")
 
     # 3. MISP Galaxy threat-actor cluster
-    misp_cache = Path(".cache/misp_galaxy/threat-actor.json")
+    misp_cache = cache_path("misp_galaxy/threat-actor.json")
     misp_url = (
         "https://raw.githubusercontent.com/MISP/misp-galaxy"
         "/main/clusters/threat-actor.json"
@@ -320,7 +319,7 @@ def cmd_update_bundles() -> None:
         _print("  The existing cluster cache was left untouched.", "dim")
 
     # 4. CISA KEV catalog
-    kev_cache = Path(".cache/cisa_kev/known_exploited_vulnerabilities.json")
+    kev_cache = cache_path("cisa_kev/known_exploited_vulnerabilities.json")
     kev_url = (
         "https://raw.githubusercontent.com/cisagov/kev-data/develop/"
         "known_exploited_vulnerabilities.json"
@@ -343,7 +342,7 @@ def cmd_update_bundles() -> None:
     _print("  ✓ ThreatFox cache preserved (24hr TTL handles expiry automatically)", "dim")
 
     # 6. YARA Rules repo
-    yara_repo = Path(".cache/yara-rules-repo")
+    yara_repo = cache_path("yara-rules-repo")
     if yara_repo.exists():
         _print("  Updating YARA rules…", "dim")
         result = subprocess.run(
@@ -405,8 +404,9 @@ def cmd_diff(argv: list[str]) -> None:
             slug = resolve_canonical(args.actor).lower().replace(" ", "_")
         except Exception:
             slug = args.actor.strip().lower().replace(" ", "_")
-        old_path = _Path("output/dossiers") / f"{slug}.previous.json"
-        new_path = _Path("output/dossiers") / f"{slug}.json"
+        from theory.paths import dossier_dir
+        old_path = dossier_dir() / f"{slug}.previous.json"
+        new_path = dossier_dir() / f"{slug}.json"
 
     if not new_path.exists():
         print(f"\n[theory] No saved profile found at {new_path}.")
@@ -1774,8 +1774,8 @@ def _output_coverage_gap(
 
     if save:
         import re as _re
-        OUTPUT_DIR = _Path("output/dossiers")
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        from theory.paths import dossier_dir
+        OUTPUT_DIR = dossier_dir()
         slug = _re.sub(r"[^a-z0-9]", "_", actor_name.lower())
         path = OUTPUT_DIR / f"{slug}_coverage_gap.md"
 
@@ -1890,7 +1890,6 @@ def _output_sigma_skeleton(profile: dict[str, Any], save: bool) -> None:
     skeleton still needs a real logsource + selection from the analyst's
     own environment."""
     import re as _re
-    from pathlib import Path as _Path
     from processors.sigma_skeleton import generate_skeletons_for_gaps
 
     clean   = _sanitize_profile(profile)
@@ -1912,8 +1911,8 @@ def _output_sigma_skeleton(profile: dict[str, Any], save: bool) -> None:
         pass
 
     if save:
-        OUTPUT_DIR = _Path("output/dossiers")
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        from theory.paths import dossier_dir
+        OUTPUT_DIR = dossier_dir()
         slug = _re.sub(r"[^a-z0-9]", "_", (clean.get("actor_name") or "unknown").lower())
         path = OUTPUT_DIR / f"{slug}_sigma_skeletons.yml"
         path.write_text(combined, encoding="utf-8")

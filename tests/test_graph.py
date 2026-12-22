@@ -78,6 +78,19 @@ class TestGraphStorePersistence:
         store = GraphStore.load(path)
         assert store.nodes == {}
 
+    def test_corrupt_file_survives_the_next_save(self, tmp_path):
+        """Saving after a failed load used to replace every past run with
+        an empty graph. The unreadable original must still be on disk."""
+        path = tmp_path / "graph.json"
+        path.write_text("{not valid json")
+        store = GraphStore.load(path)
+        store.upsert_node("actor", "APT29")
+        store.save()
+        backups = list(tmp_path.glob("graph.json.corrupt-*"))
+        assert len(backups) == 1
+        assert backups[0].read_text() == "{not valid json"
+        assert "actor:APT29" in GraphStore.load(path).nodes
+
 
 class TestUpsertNode:
 

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- `--update-bundles`, `theory diff`, coverage-gap reports, Sigma skeletons and the web UI now
+  use the same directories as the rest of THEORY. Outside a repo checkout they used the working
+  directory, so a refresh downloaded files that later runs never read.
+- An unreadable correlation graph is kept as `graph.json.corrupt-<time>`. The next run used to
+  overwrite it with an empty graph, losing all recorded history.
+- CI installs the web UI dependencies. The server security tests were being skipped.
+
 ## [2.0.0] — 2026-10-14
 
 v2.0 turns THEORY from a stateless report generator into a tool with memory: every

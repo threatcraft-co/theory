@@ -180,7 +180,20 @@ class GraphStore:
         try:
             raw = json.loads(path.read_text())
         except (json.JSONDecodeError, OSError) as exc:
-            logger.warning("Graph store at %s unreadable (%s) — starting fresh", path, exc)
+            # Starting fresh is fine; overwriting the unreadable file is not.
+            # The next save() would replace every past run with an empty graph,
+            # so move it aside where it can still be repaired by hand.
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            backup = path.with_name(f"{path.name}.corrupt-{stamp}")
+            try:
+                path.replace(backup)
+                logger.warning("Graph store at %s unreadable (%s) — kept as %s, starting fresh",
+                               path, exc, backup.name)
+            except OSError as move_exc:
+                raise RuntimeError(
+                    f"Graph store at {path} is unreadable ({exc}) and could not be moved "
+                    f"aside ({move_exc}). Refusing to overwrite it."
+                ) from exc
             return cls(path=path)
         return cls(path=path, nodes=raw.get("nodes", {}), edges=raw.get("edges", {}))
 

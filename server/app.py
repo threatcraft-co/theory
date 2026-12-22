@@ -53,9 +53,11 @@ logger = logging.getLogger(__name__)
 SERVER_DIR = Path(__file__).resolve().parent
 STATIC_DIR = SERVER_DIR / "static"
 PROJECT_ROOT = SERVER_DIR.parent
-OUTPUT_DIR = PROJECT_ROOT / "output" / "dossiers"
 CONFIG_DIR = PROJECT_ROOT / "config"
-from theory.paths import config_file as _config_file
+from theory.paths import config_file as _config_file, output_dir as _output_dir
+
+# The same directory the CLI writes to (THEORY_HOME, checkout, or user data dir).
+OUTPUT_DIR = _output_dir() / "dossiers"
 
 FEEDS_YAML = _config_file("feeds.yaml")
 ENV_FILE = PROJECT_ROOT / ".env"
