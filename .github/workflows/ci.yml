@@ -37,7 +37,7 @@ jobs:
         # security suite is skipped, and the build stays green.
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,serve]"
+          pip install -e ".[dev,serve,detect]"
 
       - name: Create runtime directories
         # .cache/ and output/dossiers/ are gitignored — tests create their
@@ -93,7 +93,7 @@ jobs:
         # `pip-audit --strict` treats "could not be audited" as a failure, so
         # auditing the environment directly fails on the project itself.
         run: |
-          pip install -e ".[serve]"
+          pip install -e ".[serve,detect]"
           pip freeze --exclude-editable > /tmp/resolved-requirements.txt
           pip-audit --strict -r /tmp/resolved-requirements.txt
 

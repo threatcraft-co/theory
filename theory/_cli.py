@@ -1440,7 +1440,7 @@ def run(
         from processors.correlator import correlate
         profile = correlate(profile)
         logger.info(
-            "Correlation: %d priority actions, %d%% detection coverage",
+            "Correlation: %d priority actions, %d%% of techniques have a public rule",
             len(profile.get("correlations", {}).get("priority_actions", [])),
             profile.get("correlations", {}).get("coverage", {}).get("coverage_pct", 0),
         )
@@ -1715,7 +1715,7 @@ def _output_coverage_gap(
 
     if _rich and console:
         console.print()
-        console.print(f"[bold cyan]Detection Coverage Gap Analysis — {actor_name}[/]")
+        console.print(f"[bold cyan]Rule Tag Gap Analysis — {actor_name}[/]")
         console.print(f"[dim]Detection path: {detection_path}[/dim]")
         console.print()
 
@@ -1753,7 +1753,7 @@ def _output_coverage_gap(
             console.print()
 
         if covered:
-            console.print(f"[bold green]Covered ({len(covered)} techniques)[/]")
+            console.print(f"[bold green]Tagged in a rule ({len(covered)} techniques)[/]")
             cov_table = Table(
                 "Technique ID", "Name", "Tactic",
                 box=rich_box.SIMPLE_HEAD, header_style="bold magenta",
@@ -1767,7 +1767,7 @@ def _output_coverage_gap(
             console.print(cov_table)
             console.print()
     else:
-        print(f"\nDetection Coverage — {actor_name}: {pct}% ({len(covered)}/{total})")
+        print(f"\nTechniques tagged in your rules — {actor_name}: {pct}% ({len(covered)}/{total})")
         print(f"Gaps ({len(gaps)}):")
         for g in gaps:
             print(f"  {g['technique_id']} [{g['confidence']}] {g['technique_name']}")
@@ -1780,8 +1780,9 @@ def _output_coverage_gap(
         path = OUTPUT_DIR / f"{slug}_coverage_gap.md"
 
         lines = [
-            f"# Detection Coverage Gap Analysis — {actor_name}",
-            f"> Coverage: **{pct}%** ({len(covered)}/{total} techniques covered)",
+            f"# Rule Tag Gap Analysis — {actor_name}",
+            f"> Coverage: **{pct}%** ({len(covered)}/{total} techniques tagged)",
+            "> This matches rule tags only. Run `theory coverage` to test whether the rules fire.",
             f"> Detection path: `{detection_path}`",
             f"> Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
             "",
@@ -1803,7 +1804,7 @@ def _output_coverage_gap(
 
         if covered:
             lines += [
-                f"## Covered ({len(covered)} techniques)",
+                f"## Tagged in a rule ({len(covered)} techniques)",
                 "",
                 "| Technique ID | Name | Tactic |",
                 "|---|---|---|",
@@ -1968,6 +1969,10 @@ tool-calling LLM synthesis (answers only from THEORY's own local data):
 change tracking (one step of history, free, after any --output json/all run):
   theory diff --actor APT28
   theory diff --from old.json --to new.json
+
+detection testing (offline, needs `pip install -e ".[detect]"`):
+  theory coverage --actor APT28 --rules ~/my-rules   # which techniques your rules are shown to detect
+  theory test-rules ~/my-rules                       # run rules against recorded attack logs
 
 watch mode (re-run on a timer, report only what changed; Ctrl+C to stop):
   theory --actor APT28 --watch
@@ -2310,6 +2315,11 @@ def main(argv: list[str] | None = None) -> None:
     if _args and _args[0] == "diff":
         cmd_diff(_args[1:])
         return
+
+    # ── `theory coverage` / `theory test-rules` — do my rules work? ────
+    if _args and _args[0] in {"coverage", "test-rules"}:
+        from theory.detection_cli import main as detection_main
+        sys.exit(detection_main(_args))
 
     _print_banner()
     parser = _build_parser()

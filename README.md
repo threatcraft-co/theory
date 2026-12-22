@@ -550,11 +550,34 @@ theory --actor APT28 --sources mitre,sigma --detection-path ~/my-sigma-rules
 ```
 
 THEORY greps your detection directory for each technique ID and reports:
-- Coverage percentage with a visual bar
+- Percentage of techniques tagged in a rule, with a visual bar
 - **Gaps** — techniques with no local rule, sorted by confidence (HIGH first)
-- **Covered** — techniques you can already detect
+- **Tagged in a rule** — techniques a local rule claims to detect
 
-Saves a markdown report to `output/dossiers/<actor>_coverage_gap.md`. Turn every gap directly into a starting-point Sigma rule:
+A tag is only a claim. To find out whether the rules work, test them (below).
+
+### Do the rules fire?
+
+```bash
+pip install -e ".[detect]"
+theory --update-bundles
+theory coverage --actor APT28 --rules ~/my-sigma-rules
+theory test-rules ~/my-sigma-rules
+```
+
+Both commands run your Sigma rules against the recorded attack logs SigmaHQ publishes beside its rules. Nothing leaves your machine. `coverage` sorts an actor's techniques into three groups:
+
+- **Proven** — a rule fired on a recorded attack using that technique
+- **Unproven** — a rule exists, but nothing here shows that it fires
+- **No rule**
+
+Where a public SigmaHQ rule is proven for a technique you are missing, it is suggested. Without `--rules`, `coverage` measures SigmaHQ's public rules instead of yours.
+
+Limits: "proven" means the rule caught at least one real example. It says nothing about false positives, or whether your SIEM collects those logs. Only Windows recordings exist today, so rules for cloud, Linux, macOS and network logs are reported as `unsupported`. Add `--json` for scripts, or `--strict` on `test-rules` to fail a CI job.
+
+### Reports and starter rules
+
+The tag comparison saves a markdown report to `output/dossiers/<actor>_coverage_gap.md`. Turn every gap directly into a starting-point Sigma rule:
 
 ```bash
 theory --actor APT28 --sources mitre,sigma --output sigma-skeleton

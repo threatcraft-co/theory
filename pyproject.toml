@@ -69,6 +69,13 @@ serve = [
     "uvicorn[standard]>=0.30.0",
     "sse-starlette>=2.0.0",
 ]
+# Testing Sigma rules offline (theory coverage, theory test-rules).
+# google-re2 also comes with pySigma; it is listed because THEORY uses it
+# directly, so that a hostile rule cannot hang on a slow pattern.
+detect = [
+    "pysigma>=2.5,<3",
+    "google-re2>=1.1",
+]
 # NOTE: the former [internet-scan] extra (shodan, censys) is gone. It
 # declared dependencies for collectors that do not exist and are not on a
 # committed roadmap, which meant `pip install -e ".[internet-scan]"`

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `theory test-rules PATH` runs Sigma rules against SigmaHQ's recorded attack logs, offline.
+- `theory coverage --actor NAME [--rules PATH]` separates techniques with a rule that fired on a
+  recorded attack from techniques where a rule merely exists, and suggests proven public rules.
+  Both need the new `detect` extra.
+
 ### Security
 
 - Every outbound request goes through `theory.safe_http`. It refuses private, loopback and
@@ -23,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Reports no longer call a technique covered because a public rule exists. The dossier meter now
+  reads "Public rules available", and the `--detection-path` report says it compares tags only.
 - Three vendor feeds that were configured as `http://` now use `https://`.
 
 ### Fixed
