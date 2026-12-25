@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- `theory test-rules PATH` runs Sigma rules against SigmaHQ's recorded attack logs, offline.
+- `theory coverage --actor NAME [--rules PATH]` separates techniques with a rule that fired on a
+  recorded attack from techniques where a rule merely exists, and suggests proven public rules.
+  Both need the new `detect` extra.
+
+### Security
+
+- Every outbound request goes through `theory.safe_http`. It refuses private, loopback and
+  cloud-metadata addresses (checked on the address actually connected to), refuses non-https
+  redirects, and drops API keys and cookies when a redirect leaves the original site.
+- `theory ask` marks lookup results as untrusted text before the model sees them.
+- `THEORY_LLM=local` no longer contacts an `OLLAMA_HOST` on another machine. Set
+  `THEORY_LLM=cloud` to use one.
+- The web UI sends a strict content security policy: only the script THEORY shipped can run. The
+  `/api/docs` page is gone, because it loaded scripts from a public CDN.
+- GitHub Actions are pinned to exact commits. The unused `requests` dependency was removed.
+
+### Changed
+
+- Reports no longer call a technique covered because a public rule exists. The dossier meter now
+  reads "Public rules available", and the `--detection-path` report says it compares tags only.
+- Three vendor feeds that were configured as `http://` now use `https://`.
+
+### Fixed
+
+- `--update-bundles`, `theory diff`, coverage-gap reports, Sigma skeletons and the web UI now
+  use the same directories as the rest of THEORY. Outside a repo checkout they used the working
+  directory, so a refresh downloaded files that later runs never read.
+- An unreadable correlation graph is kept as `graph.json.corrupt-<time>`. The next run used to
+  overwrite it with an empty graph, losing all recorded history.
+- CI installs the web UI dependencies. The server security tests were being skipped.
+
 ## [2.0.0] — 2026-10-14
 
 v2.0 turns THEORY from a stateless report generator into a tool with memory: every

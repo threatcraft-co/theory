@@ -50,7 +50,9 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from theory.safe_http import is_loopback_url, urlopen
 
 from theory.paths import cache_path
 
@@ -105,7 +107,7 @@ def _load_env_value(key: str, default: str = "") -> str:
 # transparency but neutralizes the brackets so the LLM can't be confused into
 # treating attacker text as a fence boundary.
 _FENCE_TAG_PATTERN = re.compile(
-    r"<\s*/?\s*(?:untrusted_article|untrusted_vendor_intel|article|content)\s*/?\s*>",
+    r"<\s*/?\s*(?:untrusted_article|untrusted_vendor_intel|untrusted_tool_result|article|content)\s*/?\s*>",
     re.IGNORECASE,
 )
 
@@ -267,10 +269,18 @@ class OllamaProvider(LLMProvider):
 
     @property
     def available(self) -> bool:
+        # "local" promises that profiles stay on this machine. An OLLAMA_HOST
+        # pointing elsewhere would break that promise silently.
+        if egress_policy() == "local" and not is_loopback_url(self._host):
+            logger.warning(
+                "OLLAMA_HOST is not on this machine, and THEORY_LLM=local keeps "
+                "profiles here. Set THEORY_LLM=cloud to use a remote model."
+            )
+            return False
         try:
             req = Request(f"{self._host}/api/tags",
                           headers={"User-Agent": "THEORY/1.0"})
-            with urlopen(req, timeout=3):
+            with urlopen(req, timeout=3, allow_http=True, allow_private=True):
                 return True
         except Exception:
             return False
@@ -290,7 +300,7 @@ class OllamaProvider(LLMProvider):
             method="POST",
         )
 
-        with urlopen(req, timeout=TIMEOUT) as resp:
+        with urlopen(req, timeout=TIMEOUT, allow_http=True, allow_private=True) as resp:
             data = json.loads(resp.read().decode("utf-8"))
 
         return data.get("response", "").strip()

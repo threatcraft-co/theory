@@ -88,9 +88,14 @@ def _resolve_output(ui_formats: list[str]) -> str:
     return "all"
 
 
+def _dossier_root() -> Path:
+    from theory.paths import output_dir
+    return output_dir() / "dossiers"
+
+
 def _find_latest_dossier(actor: str, before_dirs: set[str]) -> str | None:
     """Find the dossier directory that appeared after the pipeline ran."""
-    output_dir = Path("output/dossiers")
+    output_dir = _dossier_root()
     if not output_dir.is_dir():
         return None
     current_dirs = {d.name for d in output_dir.iterdir() if d.is_dir()}
@@ -157,7 +162,7 @@ def run_pipeline(
     })
 
     # Snapshot existing dossier directories so we can detect the new one
-    output_dir = Path("output/dossiers")
+    output_dir = _dossier_root()
     before_dirs = set()
     if output_dir.is_dir():
         before_dirs = {d.name for d in output_dir.iterdir() if d.is_dir()}

@@ -295,3 +295,30 @@ class TestHistoryListing:
 
         names = [d["name"] for d in client.get("/api/history", headers=auth(token)).json()["dossiers"]]
         assert "old_actor" in names
+
+
+class TestSecurityHeaders:
+    """Every response carries a policy, and the app page only runs its own script."""
+
+    def test_app_page_allows_only_its_own_script(self, client):
+        import base64
+        import hashlib
+        import re
+        resp = client.get("/")
+        csp = resp.headers["content-security-policy"]
+        script_src = next(p for p in csp.split(";") if p.strip().startswith("script-src"))
+        assert "unsafe" not in script_src and "http" not in script_src
+        for body in re.findall(r"<script[^>]*>(.*?)</script>", resp.text, re.DOTALL):
+            digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+            assert f"'sha256-{digest}'" in script_src
+        assert not re.search(r"\son(click|load|error)=", resp.text)
+        assert "frame-ancestors 'none'" in csp
+
+    def test_refusals_carry_headers_too(self, client):
+        resp = client.get("/api/settings", headers={"X-Theory-Token": "wrong"})
+        assert resp.status_code == 401
+        assert resp.headers["content-security-policy"].startswith("default-src 'none'")
+        assert resp.headers["x-content-type-options"] == "nosniff"
+
+    def test_cdn_backed_docs_page_is_gone(self, client):
+        assert "swagger" not in client.get("/api/docs").text.lower()

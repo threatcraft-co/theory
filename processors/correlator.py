@@ -631,10 +631,10 @@ def _build_priority_actions(
             "title":     f"Close {len(critical_gaps)} high-confidence detection gap{'s' if len(critical_gaps) != 1 else ''}",
             "detail":    (
                 f"{len(critical_gaps)} techniques confirmed by multiple sources "
-                f"have no Sigma detection rules: "
+                f"have no public Sigma rule: "
                 f"{', '.join(gap_ids[:6])}"
                 f"{'...' if len(gap_ids) > 6 else ''}. "
-                f"These are high-confidence TTPs with no automated detection."
+                f"These are high-confidence TTPs with no public rule to start from."
             ),
             "technique_ids": gap_ids,
         })

@@ -25,7 +25,9 @@ import logging
 import re
 import time
 from typing import Any
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from theory.safe_http import urlopen
 from urllib.error import HTTPError, URLError
 
 from collectors.base import BaseCollector

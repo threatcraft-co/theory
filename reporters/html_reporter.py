@@ -242,7 +242,7 @@ class HtmlReporter:
 # ---------------------------------------------------------------------------
 
 def _coverage_meter(pct: int, critical_gaps: int, coverage: dict) -> str:
-    """Compact detection coverage meter shown in the hero-right area."""
+    """Share of techniques with any public rule. Not what the reader can detect."""
     if pct >= 70:
         color_cls = "cov-good"
     elif pct >= 40:
@@ -257,14 +257,14 @@ def _coverage_meter(pct: int, critical_gaps: int, coverage: dict) -> str:
     return f"""
     <div class="coverage-meter {color_cls}">
       <div class="cov-header">
-        <span class="cov-title">DETECTION COVERAGE</span>
+        <span class="cov-title">PUBLIC RULES AVAILABLE</span>
         <span class="cov-pct">{pct}%</span>
       </div>
       <div class="cov-bar">
         <div class="cov-fill" style="width:{pct}%"></div>
       </div>
       <div class="cov-detail">
-        <span>{coverage.get("with_any_detection", 0)}/{coverage.get("total_techniques", 0)} techniques covered</span>
+        <span>{coverage.get("with_any_detection", 0)}/{coverage.get("total_techniques", 0)} techniques have a rule or detection note</span>
         {gap_label}
       </div>
     </div>"""
@@ -419,7 +419,7 @@ def _section_kill_chain(phases: list[dict]) -> str:
     <div class="section-body kc-body-wrap">
       <div class="kc-strip">{nodes}</div>
       <div class="kc-legend">
-        <span class="kc-legend-item"><span class="kc-swatch kc-covered"></span>Detection coverage</span>
+        <span class="kc-legend-item"><span class="kc-swatch kc-covered"></span>Public rule exists</span>
         <span class="kc-legend-item"><span class="kc-swatch kc-active"></span>Active, no detection string</span>
         <span class="kc-legend-item"><span class="kc-swatch kc-gap"></span>Gap — no detection at all</span>
         <span class="kc-legend-item"><span class="kc-swatch kc-empty"></span>Not observed</span>

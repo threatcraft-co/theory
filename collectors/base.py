@@ -8,6 +8,8 @@ Every collector must:
   - Set SOURCE_ID as a class-level string (e.g. "alienvault_otx")
   - Set REQUIRES_API_KEY = False if the source is keyless
   - Implement query(actor_name) returning a valid CommonSchema dict
+  - Make requests through theory.http_client or theory.safe_http, never
+    through urllib or another HTTP library directly
 """
 
 from __future__ import annotations
@@ -16,15 +18,6 @@ import logging
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 from typing import Any, Optional
-
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
-
-THEORY_USER_AGENT = (
-    "Theory-ThreatIntel/1.0 (github.com/threatcraft-co/theory; "
-    "open-source threat actor intelligence framework)"
-)
 
 
 class CollectorError(Exception):
@@ -49,7 +42,6 @@ class BaseCollector(ABC):
         self.api_key = api_key
         self.config = config or {}
         self.logger = logging.getLogger(f"theory.collectors.{self.SOURCE_ID}")
-        self._session = self._build_session()
 
     @abstractmethod
     def query(self, actor_name: str) -> dict[str, Any]:
@@ -70,32 +62,6 @@ class BaseCollector(ABC):
             )
             return False
         return True
-
-    def _build_session(self) -> requests.Session:
-        session = requests.Session()
-        retry = Retry(total=2, connect=2, read=1, backoff_factor=1,
-                      status_forcelist=[], raise_on_status=False)
-        adapter = HTTPAdapter(max_retries=retry)
-        session.mount("https://", adapter)
-        session.mount("http://", adapter)
-        self._timeout = self.config.get("timeout_seconds", 30)
-        session.headers.update({
-            "User-Agent": THEORY_USER_AGENT,
-            "Accept": "application/json",
-        })
-        return session
-
-    def _get(self, url: str, **kwargs: Any) -> requests.Response:
-        kwargs.setdefault("timeout", self._timeout)
-        kwargs.setdefault("verify", True)
-        self.logger.debug("GET %s", url)
-        return self._session.get(url, **kwargs)
-
-    def _post(self, url: str, **kwargs: Any) -> requests.Response:
-        kwargs.setdefault("timeout", self._timeout)
-        kwargs.setdefault("verify", True)
-        self.logger.debug("POST %s", url)
-        return self._session.post(url, **kwargs)
 
     def _empty_schema(self, actor_name: str) -> dict[str, Any]:
         """Return a minimal valid empty CommonSchema dict."""

@@ -31,7 +31,6 @@ classifiers = [
 requires-python = ">=3.11"
 dependencies = [
     "rich>=13.0",
-    "requests>=2.31",
     "python-dotenv>=1.0",
     "pyyaml>=6.0",
     "python-dateutil>=2.8",
@@ -40,6 +39,9 @@ dependencies = [
     # and on the CISA advisory feed.
     "defusedxml>=0.7.1",
 ]
+# requests was removed after v2.0: every request goes through
+# theory.safe_http, and nothing had used the requests session in base.py.
+#
 # Removed in v2.0 — none of these were imported anywhere in the codebase:
 #   jinja2     reports are built with f-strings, not templates
 #   click      the CLI is argparse
@@ -66,6 +68,13 @@ serve = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
     "sse-starlette>=2.0.0",
+]
+# Testing Sigma rules offline (theory coverage, theory test-rules).
+# google-re2 also comes with pySigma; it is listed because THEORY uses it
+# directly, so that a hostile rule cannot hang on a slow pattern.
+detect = [
+    "pysigma>=2.5,<3",
+    "google-re2>=1.1",
 ]
 # NOTE: the former [internet-scan] extra (shodan, censys) is gone. It
 # declared dependencies for collectors that do not exist and are not on a
