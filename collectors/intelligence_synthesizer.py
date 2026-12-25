@@ -44,14 +44,13 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import re
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone, timedelta
-from pathlib import Path
 from typing import Any
 from urllib.request import Request
 
+from theory import keys
 from theory.safe_http import is_loopback_url, urlopen
 
 from theory.paths import cache_path
@@ -70,32 +69,8 @@ TIMEOUT      = 30
 # ---------------------------------------------------------------------------
 
 def _load_env_value(key: str, default: str = "") -> str:
-    """
-    Load a value from the process environment or the local .env file.
-    Environment variables take precedence over .env.
-
-    Used by all three LLM providers to avoid duplicating fragile .env
-    parsing logic. Does not mutate os.environ.
-    """
-    val = os.environ.get(key, "").strip()
-    if val:
-        return val
-
-    env_path = Path(".env")
-    if not env_path.exists():
-        return default
-
-    try:
-        for line in env_path.read_text(encoding="utf-8-sig").splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
-            if stripped.startswith(f"{key}="):
-                return stripped.split("=", 1)[1].strip().strip("\"'")
-    except OSError as exc:
-        logger.debug(".env read failed for %s: %s", key, exc)
-
-    return default
+    """A key or setting. See theory.keys for where it is looked up."""
+    return keys.get(key, default)
 
 
 # ---------------------------------------------------------------------------
@@ -380,7 +355,7 @@ def load_provider() -> LLMProvider | None:
                 return p
             logger.warning(
                 "Preferred provider %r is not available — "
-                "check your API key in .env", preferred,
+                "check your API key with `theory keys`", preferred,
             )
 
     for name, cls in providers.items():

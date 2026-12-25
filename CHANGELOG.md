@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- API keys are kept in the system keychain. `theory keys set NAME` saves one, `theory keys import`
+  moves existing keys out of `.env`, and the web UI's Settings page saves there too. `.env` still
+  works. Keys in `.env` are no longer passed on to programs THEORY starts.
 - Every outbound request goes through `theory.safe_http`. It refuses private, loopback and
   cloud-metadata addresses (checked on the address actually connected to), refuses non-https
   redirects, and drops API keys and cookies when a redirect leaves the original site.
@@ -43,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directory, so a refresh downloaded files that later runs never read.
 - An unreadable correlation graph is kept as `graph.json.corrupt-<time>`. The next run used to
   overwrite it with an empty graph, losing all recorded history.
+- The Delete button on the Settings page works. The server was refusing every delete.
 - CI installs the web UI dependencies. The server security tests were being skipped.
 
 ## [2.0.0] — 2026-10-14

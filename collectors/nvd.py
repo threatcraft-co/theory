@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Any
 from urllib.request import Request
 
+from theory import keys
 from theory.safe_http import urlopen
 from urllib.error import HTTPError, URLError
 
@@ -361,8 +362,7 @@ _SHARED_COLLECTOR: NVDCollector | None = None
 def _get_shared_collector() -> NVDCollector:
     global _SHARED_COLLECTOR
     if _SHARED_COLLECTOR is None:
-        import os
-        _SHARED_COLLECTOR = NVDCollector(api_key=os.environ.get("NVD_API_KEY") or None)
+        _SHARED_COLLECTOR = NVDCollector(api_key=keys.get("NVD_API_KEY") or None)
     return _SHARED_COLLECTOR
 
 

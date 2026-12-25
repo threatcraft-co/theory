@@ -56,7 +56,7 @@ class BaseCollector(ABC):
         """Return True if this collector can run in the current environment."""
         if self.REQUIRES_API_KEY and not self.api_key:
             self.logger.info(
-                "Collector %s skipped — no API key. Set %s in .env.",
+                "Collector %s skipped — no API key. Save it with: theory keys set %s",
                 self.SOURCE_ID,
                 self.config.get("api_key_env", f"{self.SOURCE_ID.upper()}_API_KEY"),
             )

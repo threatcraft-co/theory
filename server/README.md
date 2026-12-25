@@ -85,7 +85,7 @@ theory serve --no-open           # skip browser auto-open
 
 **Local only.** The server binds to `127.0.0.1` by default. Nothing leaves your machine except API calls to the intelligence sources you enable.
 
-**Settings never expose keys.** API keys are stored in `.env` and managed via `/api/settings`, but the UI only sees masked values.
+**Settings never expose keys.** API keys are stored in the system keychain (or `.env` where there is none) and managed via `/api/settings`, but the UI only sees masked values.
 
 ## Troubleshooting
 
@@ -110,4 +110,4 @@ Try the same actor on the CLI to confirm it's supported:
 theory --actor APT28 --list-sources
 ```
 
-If the CLI finds data, the web UI should too (they call the same function). If not, check your API keys in `.env` and enable the web UI's Settings page to verify they're set.
+If the CLI finds data, the web UI should too (they call the same function). If not, check your API keys with `theory keys` and enable the web UI's Settings page to verify they're set.

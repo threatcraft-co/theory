@@ -168,7 +168,7 @@ def ask(question: str, provider: Any = None, max_turns: int = MAX_TOOL_TURNS) ->
     if provider is None or not getattr(provider, "available", False):
         return (
             "No LLM provider is configured, so `theory ask` can't run. "
-            "Set ANTHROPIC_API_KEY or OPENAI_API_KEY in .env, or run Ollama locally."
+            "Save ANTHROPIC_API_KEY or OPENAI_API_KEY with `theory keys set`, or run Ollama locally."
         )
 
     transcript = question

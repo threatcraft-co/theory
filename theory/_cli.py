@@ -45,23 +45,14 @@ from typing import Any
 # ---------------------------------------------------------------------------
 # Load .env before anything else touches os.environ
 # ---------------------------------------------------------------------------
-# Collectors read their API keys via os.environ.get() at construction time.
-# If .env isn't loaded before the first collector is instantiated, every
-# key-requiring collector silently skips itself with a "no API key" message,
-# even when the key is sitting right there in .env.
-#
-# python-dotenv is already a hard dependency in pyproject.toml, so this
-# import should always succeed. The try/except is belt-and-suspenders for
-# unusual installs (e.g. someone pip-installing individual files).
+# Settings such as THEORY_LLM go into the environment. API keys do not: they
+# are read through theory.keys when needed, from the environment, the system
+# keychain or .env, so they are not passed on to programs THEORY starts.
 # THEORY_DISABLE_DOTENV lets the test suite keep a developer's real .env
-# out of the test process — without it, tests behave differently on a
-# configured laptop than in CI.
-try:
-    from dotenv import load_dotenv
-    if not os.environ.get("THEORY_DISABLE_DOTENV"):
-        load_dotenv()
-except ImportError:
-    pass
+# out of the test process.
+from theory import keys
+
+keys.load_settings()
 
 # ---------------------------------------------------------------------------
 # Logging — clean format, WARNING by default
@@ -1123,7 +1114,7 @@ def _enrich_profile(
             if not attributable:
                 return profile
 
-            abusech_key = os.environ.get("ABUSECH_API_KEY", "")
+            abusech_key = keys.get("ABUSECH_API_KEY")
             enricher_inst = (
                 _load_class(enricher_path)(api_key=abusech_key)
                 if abusech_key else enricher
@@ -1177,7 +1168,7 @@ def _enrich_profile(
             )
 
         elif source_key == "greynoise":
-            gn_key = os.environ.get("GREYNOISE_API_KEY", "")
+            gn_key = keys.get("GREYNOISE_API_KEY")
             if gn_key:
                 enricher_inst = _load_class(enricher_path)(api_key=gn_key)
             else:
@@ -1204,7 +1195,7 @@ def _enrich_profile(
                 )
 
         elif source_key == "abuseipdb":
-            aipdb_key = os.environ.get("ABUSEIPDB_API_KEY", "")
+            aipdb_key = keys.get("ABUSEIPDB_API_KEY")
             if aipdb_key:
                 enricher_inst = _load_class(enricher_path)(api_key=aipdb_key)
             else:
@@ -1249,7 +1240,7 @@ def _enrich_profile(
                 )
 
         elif source_key == "urlscan_io":
-            us_key = os.environ.get("URLSCAN_API_KEY", "")
+            us_key = keys.get("URLSCAN_API_KEY")
             if us_key:
                 enricher_inst = _load_class(enricher_path)(api_key=us_key)
             else:
@@ -1577,7 +1568,7 @@ def _output_exec(profile: dict[str, Any], save: bool, sector: str = "") -> None:
     if not provider or not provider.available:
         print(
             "\n[theory] --output exec needs an LLM provider to write the summary.\n"
-            "[theory] Set ANTHROPIC_API_KEY or OPENAI_API_KEY in .env, or run Ollama locally.\n",
+            "[theory] Save ANTHROPIC_API_KEY or OPENAI_API_KEY with `theory keys set`, or run Ollama locally.\n",
             file=sys.stderr,
         )
         return
@@ -1987,7 +1978,7 @@ notes:
   - Default sources: mitre,cisa,cisa_kev,malpedia,misp_galaxy (all keyless, free)
   - cisa_kev cross-references profile CVEs against 1600+ confirmed-exploited CVEs
   - Add otx for IOCs (free API key) and sigma for detection rule mapping
-  - Set OTX_API_KEY and GITHUB_TOKEN in .env for best results
+  - Save API keys in the system keychain: theory keys set OTX_API_KEY
   - Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or run Ollama locally to enable `theory ask`
   - Output files are saved to output/dossiers/; the correlation graph to output/graph/
   - Use --no-save / --no-graph to keep a one-off run from writing anything to disk
@@ -2322,6 +2313,11 @@ def main(argv: list[str] | None = None) -> None:
         from theory.detection_cli import main as detection_main
         sys.exit(detection_main(_args))
 
+    # ── `theory keys` — API keys in the system keychain ───────────────
+    if _args and _args[0] == "keys":
+        from theory.keys_cli import main as keys_main
+        sys.exit(keys_main(_args[1:]))
+
     _print_banner()
     parser = _build_parser()
     args   = parser.parse_args(argv)
@@ -2414,7 +2410,7 @@ def main(argv: list[str] | None = None) -> None:
             from rich.console import Console as _C
             _C(stderr=True).print(
                 "[dim]💡 Tip: add [cyan]otx[/cyan] to --sources for community IOC data "
-                "(requires OTX_API_KEY in .env — free at otx.alienvault.com)[/dim]"
+                "(requires OTX_API_KEY — free at otx.alienvault.com)[/dim]"
             )
         except ImportError:
             pass  # skip hint if Rich not available

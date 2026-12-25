@@ -38,6 +38,8 @@ dependencies = [
     # and external entity references (XXE) on attacker-influenceable RSS
     # and on the CISA advisory feed.
     "defusedxml>=0.7.1",
+    # API keys in the macOS, Windows or desktop Linux keychain (theory/keys.py)
+    "keyring>=25",
 ]
 # requests was removed after v2.0: every request goes through
 # theory.safe_http, and nothing had used the requests session in base.py.

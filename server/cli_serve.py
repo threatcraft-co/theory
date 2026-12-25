@@ -29,7 +29,7 @@ def cmd_serve(argv: list[str]) -> None:
         action="store_true",
         help=(
             "Permit binding to a non-loopback address. The settings API can "
-            "read key names and rewrite .env, so this exposes your API keys "
+            "read key names and change your API keys, so this exposes them "
             "to anyone who can reach the port. Almost never what you want."
         ),
     )
@@ -57,7 +57,7 @@ def cmd_serve(argv: list[str]) -> None:
         print(
             f"\n  Refusing to bind to {args.host}.\n\n"
             "  theory serve exposes a settings API that can read which API keys\n"
-            "  are configured and rewrite your .env. On a non-loopback address\n"
+            "  are configured and change them. On a non-loopback address\n"
             "  that is reachable by anyone who can reach the port.\n\n"
             "  Use the default (127.0.0.1), or pass --expose-api-keys if you\n"
             "  genuinely intend this.\n"
