@@ -119,6 +119,7 @@ class MitreMapper:
                 ],
                 "description":    t.get("description", ""),
                 "detection":      t.get("detection", ""),
+                "detection_guidance": t.get("detection_guidance", ""),
                 "sources":        t.get("sources", ["mitre_attack"]),
             })
 

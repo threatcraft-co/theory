@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Dossiers list what each source did: used, no data, failed or skipped, with the reason. The web UI
+  shows failed and skipped sources when a dossier finishes.
+- Techniques show ATT&CK's detection advice when there is no public rule for them. ATT&CK 18 moved it,
+  so the column was empty.
 - `./setup.sh` installs THEORY from a fresh clone. It then runs `theory setup`, which checks
   packages, data, settings and API keys, and offers to download or enter what is missing.
   `--check` only reports.
@@ -54,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The web UI selects the sources you saved a key for, and the rule libraries you downloaded. Sources
+  that pass indicators on to a third party, and the AI vendor source, stay yours to choose.
+- `vuldb` is skipped. It searched for the actor's name in VulDB's vulnerability list, which does not
+  show that the actor used a vulnerability. It had never been connected to dossiers.
 - The sign-in page has a new design with the THEORY logo, which is now in the header too.
 - Reports no longer call a technique covered because a public rule exists. The dossier meter now
   reads "Public rules available", and the `--detection-path` report says it compares tags only.
@@ -61,6 +69,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Dossiers blamed actors for vulnerabilities that ATT&CK only names as general examples, and missed
+  the ones it says the actor exploited. For APT28, three of the four listed were wrong.
+- The vulnerability table was titled as CISA's exploited list whatever it held, and its product,
+  vendor and date columns were empty. It now says which entries CISA lists, and who linked them.
+- The `vendor` source always failed.
+- Public tools such as certutil and Mimikatz were listed as malware.
+- When no OTX report mentioned the actor, OTX reports about others were used instead.
+- Descriptions contained ATT&CK's citation marks and HTML tags, and campaign dates were timestamps.
 - Without the ATT&CK data THEORY reported "attackcti not installed", which was not the problem. It
   now names the command that downloads the data, and the web UI shows the same message.
 - Dossiers with STIX or "All Formats", the default, failed in the web UI.

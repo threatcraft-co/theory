@@ -72,6 +72,7 @@ def stub_pipeline(monkeypatch, repo_config):
         "personal": PERSONAL_RECORD,
     }
     monkeypatch.setattr(cli, "_collect_and_map", lambda actor, key: records.get(key))
+    monkeypatch.setenv("OTX_API_KEY", "test")       # without one the source is skipped
 
     import collectors.intelligence_synthesizer as synth
     monkeypatch.setattr(synth, "load_provider", lambda: None)

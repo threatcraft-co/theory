@@ -158,7 +158,7 @@ class AlienVaultOTXCollector(BaseCollector):
                     if pid and pid not in stub_ids:
                         stub_ids[pid] = pulse
             except Exception as exc:
-                logger.debug("OTX search failed for %r: %s", term, exc)
+                logger.warning("OTX search failed for %r: %s", term, exc)
 
         logger.info("OTX search: %d unique pulse stubs", len(stub_ids))
 
@@ -183,10 +183,10 @@ class AlienVaultOTXCollector(BaseCollector):
                 " ".join(str(a) for a in (stub.get("adversary") or [])) if isinstance(stub.get("adversary"), list) else str(stub.get("adversary") or ""),
             )
         ]
-        if relevant:
-            stub_ids = {s.get("id", ""): s for s in relevant if s.get("id")}
-            logger.info("OTX: %d of %d stubs actually mention %s",
-                        len(stub_ids), len(relevant), canonical)
+        # Also when none does: keeping the others then would present somebody
+        # else's indicators as this actor's.
+        logger.info("OTX: %d of %d stubs actually mention %s", len(relevant), len(stub_ids), canonical)
+        stub_ids = {s.get("id", ""): s for s in relevant if s.get("id")}
 
         ranked_stubs = sorted(
             stub_ids.values(),
@@ -195,12 +195,17 @@ class AlienVaultOTXCollector(BaseCollector):
         )
         pids = [p.get("id", "") for p in ranked_stubs[:_MAX_PULSES] if p.get("id")]
         full_pulses: list[dict] = []
+        failed = 0
         with ThreadPoolExecutor(max_workers=5) as pool:
             futures = {pool.submit(self._fetch_pulse, pid): pid for pid in pids}
             for future in as_completed(futures):
                 result = future.result()
                 if result:
                     full_pulses.append(result)
+                else:
+                    failed += 1
+        if failed:
+            logger.warning("OTX: %d of %d reports could not be fetched", failed, len(pids))
 
         return full_pulses
 

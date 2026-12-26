@@ -232,6 +232,9 @@ def _normalize_techniques(values: Any, source_id: str) -> list[dict[str, Any]]:
             "description": _coerce_str(entry.get("description")),
             "detection": detection,
             "detection_recs": list(detection_recs),
+            # Advice from ATT&CK. Kept apart from "detection", which the
+            # coverage figures count as something that already exists.
+            "detection_guidance": _coerce_str(entry.get("detection_guidance")),
             "source": _coerce_str(entry.get("source")) or source_id,
             "sources": list(sources) if isinstance(sources, list) else [source_id],
         })
