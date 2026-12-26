@@ -4,809 +4,173 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>THEORY</title>
-<meta name="description" content="Local threat-intelligence dossier generator">
 <style>
 /* ================================================================
-   RESET
+   Colours, type and layout follow the interface mock-up. Every colour is a
+   token, so a theme is one block and no rule below names a theme.
    ================================================================ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-button { font: inherit; cursor: pointer; border: none; background: none; }
-a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; text-align: left; }
 ul { list-style: none; }
-input { font: inherit; }
+[hidden] { display: none !important; }
 
-/* ================================================================
-   TOKENS
-
-   Palette: deep navy base (not pure black), muted blue-violet accent.
-   Analytical, not decorative. Light mode inverts to cool paper-white.
-
-   Spacing: strict 8pt scale. Every margin, padding, and gap is a
-   multiple of 8 (with 4px allowed for tight optical adjustments).
-
-   Typography: monospace-forward. Headers and data use the mono stack;
-   body text uses system sans for readability at smaller sizes.
-   ================================================================ */
 @font-face {
   font-family: "Instrument Sans";
   src: url("/static/fonts/instrument-sans.woff2") format("woff2");
   font-weight: 400 700;
   font-display: swap;
 }
+@font-face {
+  font-family: "Threatcraft";
+  src: url("/static/fonts/threatcraft-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
 :root {
-  /* type */
-  --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono",
-          "Consolas", "Liberation Mono", monospace;
-  --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
-          "Helvetica Neue", sans-serif;
-
-  /* type scale — minor third (1.2) */
-  --text-xs:  11px;
-  --text-sm:  12px;
-  --text-md:  14px;
-  --text-lg:  16px;
-  --text-xl:  20px;
-
-  /* spacing — 8pt scale */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 24px;
-  --sp-6: 32px;
-  --sp-7: 40px;
-  --sp-8: 48px;
-
-  /* shape */
-  --radius: 6px;
-  --radius-sm: 4px;
-
-  /* motion */
-  --ease: 100ms ease;
+  --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --head: "Threatcraft", var(--sans);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
-
 [data-theme="dark"] {
-  --bg-0: #090c14;
-  --bg-1: #0f1320;
-  --bg-2: #161b2e;
-  --bg-3: #1e2540;
-  --border: #252d48;
-  --border-focus: #4a5a8a;
-  --text-0: #cdd4e8;
-  --text-1: #8892b0;
-  --text-2: #545e7a;
-  --accent: #7b8dda;
-  --accent-hover: #6474c4;
-  --accent-ghost: rgba(123, 141, 218, 0.08);
-  --accent-ghost-hover: rgba(123, 141, 218, 0.14);
-  --ok: #5cb882;
-  --ok-ghost: rgba(92, 184, 130, 0.1);
-  --warn: #d4a054;
-  --warn-ghost: rgba(212, 160, 84, 0.1);
-  --err: #c95f5f;
-  --err-ghost: rgba(201, 95, 95, 0.1);
-  --tag-bg: rgba(123, 141, 218, 0.1);
-  --tag-text: #8fa0e0;
-  --shadow: 0 1px 2px rgba(0,0,0,0.3);
-  --skeleton-from: #161b2e;
-  --skeleton-to: #1e2540;
+  color-scheme: dark;
+  --bg: #242339; --side: #1c1b2e; --raised: #302f4a; --line: #504e73; --ink: #f5f3fb; --mute: #c3c0da;
+  --accent: #f0dfa8; --on: #221f12; --focus: #a9b8ff; --error: #ffa3a3; --good: #9fe0b8;
+  --login-ground: #211f35; --login-field: #2b2a44; --login-line: #6a688f;
 }
-
 [data-theme="light"] {
-  --bg-0: #f0f2f8;
-  --bg-1: #ffffff;
-  --bg-2: #e8eaf4;
-  --bg-3: #dcdfe8;
-  --border: #c8ccd8;
-  --border-focus: #8892b0;
-  --text-0: #1a2040;
-  --text-1: #4a5068;
-  --text-2: #8890a4;
-  --accent: #4a5cb0;
-  --accent-hover: #3c4d98;
-  --accent-ghost: rgba(74, 92, 176, 0.06);
-  --accent-ghost-hover: rgba(74, 92, 176, 0.12);
-  --ok: #2d8a58;
-  --ok-ghost: rgba(45, 138, 88, 0.08);
-  --warn: #b8860b;
-  --warn-ghost: rgba(184, 134, 11, 0.08);
-  --err: #b83a3a;
-  --err-ghost: rgba(184, 58, 58, 0.08);
-  --tag-bg: rgba(74, 92, 176, 0.08);
-  --tag-text: #4a5cb0;
-  --shadow: 0 1px 2px rgba(0,0,0,0.05);
-  --skeleton-from: #e8eaf4;
-  --skeleton-to: #dcdfe8;
-}
-
-/* ================================================================
-   BASE
-   ================================================================ */
-html { font-size: var(--text-md); }
-
-body {
-  font-family: var(--sans);
-  background: var(--bg-0);
-  color: var(--text-0);
-  line-height: 1.55;
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
-}
-
-::selection { background: var(--accent); color: #fff; }
-
-code, .mono {
-  font-family: var(--mono);
-  font-size: 0.92em;
-}
-
-/* ================================================================
-   SKELETON / LOADING
-   ================================================================ */
-@keyframes shimmer {
-  0% { background-position: -200px 0; }
-  100% { background-position: 200px 0; }
-}
-
-.skel {
-  background: linear-gradient(90deg,
-    var(--skeleton-from) 0%,
-    var(--skeleton-to) 50%,
-    var(--skeleton-from) 100%);
-  background-size: 400px 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-  border-radius: var(--radius-sm);
-}
-
-.skel-line {
-  height: 14px;
-  margin-bottom: var(--sp-2);
-  width: 100%;
-}
-
-.skel-line:last-child { width: 60%; }
-
-.skel-block {
-  height: 40px;
-  margin-bottom: var(--sp-2);
-}
-
-/* ================================================================
-   SHELL: header, nav, main, footer
-   ================================================================ */
-.shell { display: flex; flex-direction: column; min-height: 100vh; }
-
-/* -- Header -- */
-.hdr {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  height: 48px;
-  padding: 0 var(--sp-5);
-  background: var(--bg-1);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-}
-
-.hdr-logo {
-  --ring: 5px;
-  width: 104px;
-  aspect-ratio: 2123 / 403;
-  fill: currentColor;
-  color: var(--text-0);
-  flex-shrink: 0;
-}
-
-.hdr-nav {
-  display: flex;
-  gap: 0;
-  margin-left: var(--sp-2);
-}
-
-.hdr-nav button {
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--radius-sm);
-  transition: color var(--ease), background var(--ease);
-}
-
-.hdr-nav button:hover { color: var(--text-1); background: var(--bg-2); }
-.hdr-nav button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.hdr-nav button[aria-selected="true"] {
-  color: var(--accent);
-  background: var(--accent-ghost);
-}
-
-.hdr-right {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.hdr-status {
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  padding: var(--sp-1) var(--sp-2);
-}
-
-.hdr-theme {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-2);
-  color: var(--text-1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-md);
-  transition: border-color var(--ease), color var(--ease);
-}
-
-.hdr-theme:hover { border-color: var(--accent); color: var(--accent); }
-.hdr-theme:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-/* -- Main -- */
-.main {
-  flex: 1;
-  width: 100%;
-  max-width: 880px;
-  margin: 0 auto;
-  padding: var(--sp-6) var(--sp-5) var(--sp-8);
-}
-
-/* -- Footer -- */
-.ftr {
-  text-align: center;
-  padding: var(--sp-3) var(--sp-5);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  border-top: 1px solid var(--border);
-}
-
-.ftr code { color: var(--text-1); }
-
-/* ================================================================
-   PAGE HEADER
-   ================================================================ */
-.pg-hd {
-  margin-bottom: var(--sp-5);
-}
-
-.pg-title {
-  font-family: var(--sans);
-  font-size: var(--text-xl);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1.3;
-}
-
-.pg-sub {
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  margin-top: var(--sp-1);
-}
-
-/* ================================================================
-   CARDS
-   ================================================================ */
-.card {
-  background: var(--bg-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--sp-4);
-  margin-bottom: var(--sp-3);
-  box-shadow: var(--shadow);
-}
-
-.card-hd {
-  font-family: var(--sans);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--text-1);
-  margin-bottom: var(--sp-3);
-}
-
-/* ================================================================
-   INPUTS
-   ================================================================ */
-.inp {
-  width: 100%;
-  padding: 10px var(--sp-3);
-  background: var(--bg-0);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-0);
-  font-family: var(--mono);
-  font-size: var(--text-md);
-  transition: border-color var(--ease);
-}
-
-.inp:focus { outline: none; border-color: var(--border-focus); }
-.inp::placeholder { color: var(--text-2); }
-.inp-lg { padding: var(--sp-3) var(--sp-4); font-size: 15px; }
-
-/* ================================================================
-   BUTTONS
-   ================================================================ */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 9px var(--sp-4);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  transition: background var(--ease), border-color var(--ease), opacity var(--ease);
-  white-space: nowrap;
-}
-
-.btn-accent { background: var(--accent); color: #fff; }
-.btn-accent:hover { background: var(--accent-hover); }
-.btn-accent:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-accent:focus-visible {
-  outline: 2px solid var(--text-0);
-  outline-offset: 2px;
-}
-
-.btn-ghost {
-  background: var(--bg-2);
-  color: var(--text-1);
-  border: 1px solid var(--border);
-}
-
-.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
-
-.btn-danger { background: var(--err); color: #fff; }
-.btn-danger:hover { opacity: 0.85; }
-
-.btn-sm { padding: var(--sp-1) var(--sp-2); font-size: var(--text-xs); }
-
-/* loading state */
-.btn[data-loading="true"] {
-  pointer-events: none;
-  opacity: 0.6;
-}
-
-/* ================================================================
-   SOURCE TOGGLES
-   ================================================================ */
-.src-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--sp-2);
-}
-
-.src {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-2) 10px;
-  background: var(--bg-0);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  transition: border-color var(--ease), background var(--ease);
-  cursor: pointer;
-  user-select: none;
-}
-
-.src:hover { border-color: var(--border-focus); }
-
-.src[data-on="true"] {
-  border-color: var(--accent);
-  background: var(--accent-ghost);
-}
-
-.src-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--border);
-  flex-shrink: 0;
-  transition: background var(--ease);
-}
-
-.src[data-on="true"] .src-dot { background: var(--ok); }
-.src-name { flex: 1; color: var(--text-0); }
-
-.src-type {
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  padding: 2px 5px;
-  border-radius: 3px;
-  background: var(--tag-bg);
-  color: var(--tag-text);
-}
-
-.src-actions {
-  display: flex;
-  gap: var(--sp-2);
-  margin-top: var(--sp-2);
-}
-
-.src-actions button {
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  padding: var(--sp-1) 0;
-  transition: color var(--ease);
-}
-
-.src-actions button:hover { color: var(--accent); }
-
-/* ================================================================
-   FORMAT CHIPS
-   ================================================================ */
-.fmt-row { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-
-.fmt {
-  padding: var(--sp-1) 10px;
-  background: var(--bg-0);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  color: var(--text-1);
-  transition: border-color var(--ease), background var(--ease), color var(--ease);
-  cursor: pointer;
-  user-select: none;
-}
-
-.fmt:hover { border-color: var(--border-focus); }
-
-.fmt[data-on="true"] {
-  border-color: var(--accent);
-  background: var(--accent-ghost);
-  color: var(--accent);
-}
-
-/* ================================================================
-   PIPELINE PROGRESS
-   ================================================================ */
-.pipeline { margin-top: var(--sp-4); }
-
-.step-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-sm);
-}
-
-.step-row:last-child { border-bottom: none; }
-
-.step-ind {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  flex-shrink: 0;
-  transition: all 180ms ease;
-}
-
-.step-ind[data-s="pending"]  { background: var(--bg-3); color: var(--text-2); }
-.step-ind[data-s="running"]  { background: var(--accent-ghost); color: var(--accent); }
-.step-ind[data-s="done"]     { background: var(--ok-ghost); color: var(--ok); }
-.step-ind[data-s="error"]    { background: var(--err-ghost); color: var(--err); }
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.step-ind[data-s="running"] { animation: pulse 1.6s ease-in-out infinite; }
-
-.step-label { flex: 1; }
-.step-label[data-s="pending"] { color: var(--text-2); }
-.step-label[data-s="running"] { color: var(--accent); font-weight: 500; }
-.step-label[data-s="done"]    { color: var(--text-2); }
-.step-label[data-s="error"]   { color: var(--err); }
-
-.step-dur {
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  min-width: 48px;
-  text-align: right;
-}
-
-/* Banners */
-.banner {
-  margin-top: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-2);
-  line-height: 1.5;
-}
-
-.banner-ok {
-  background: var(--ok-ghost);
-  border: 1px solid rgba(92, 184, 130, 0.2);
-  color: var(--ok);
-}
-
-.banner-err {
-  background: var(--err-ghost);
-  border: 1px solid rgba(201, 95, 95, 0.2);
-  color: var(--err);
-}
-
-/* ================================================================
-   HISTORY
-   ================================================================ */
-.dossier-row {
-  display: flex;
-  align-items: center;
-  padding: var(--sp-3) var(--sp-3);
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
-  transition: background var(--ease);
-  border-radius: var(--radius-sm);
-}
-
-.dossier-row:last-child { border-bottom: none; }
-.dossier-row:hover { background: var(--bg-2); }
-
-.dossier-info { flex: 1; }
-
-.dossier-name {
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-
-.dossier-meta {
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  margin-top: 2px;
-}
-
-.dossier-arrow { color: var(--text-2); font-size: var(--text-lg); }
-
-/* file list */
-.flist-item {
-  display: flex;
-  align-items: center;
-  padding: var(--sp-2) 10px;
-  border-radius: var(--radius-sm);
-  transition: background var(--ease);
-}
-
-.flist-item:hover { background: var(--bg-2); }
-
-.flist-icon {
-  width: 24px;
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  flex-shrink: 0;
-}
-
-.flist-name {
-  flex: 1;
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  color: var(--accent);
-}
-
-.flist-name:hover { text-decoration: underline; }
-
-.flist-size {
-  font-family: var(--mono);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  margin-bottom: var(--sp-3);
-  cursor: pointer;
-  transition: color var(--ease);
-}
-
-.back-link:hover { color: var(--accent); }
-
-/* ================================================================
-   SETTINGS
-   ================================================================ */
-.notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: var(--sp-3) var(--sp-3);
-  background: var(--accent-ghost);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: var(--sp-4);
-  font-size: var(--text-sm);
-  color: var(--text-1);
-  line-height: 1.6;
-}
-
-.notice-icon { flex-shrink: 0; font-size: 15px; margin-top: 1px; }
-
-.key-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.key-row:last-child { border-bottom: none; }
-
-.key-name {
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  color: var(--tag-text);
-  min-width: 160px;
-  flex-shrink: 0;
-}
-
-.key-place { font-size: 12px; opacity: .75; white-space: nowrap; }
-.key-val {
-  flex: 1;
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  word-break: break-all;
-}
-
-.key-actions { display: flex; gap: var(--sp-1); flex-shrink: 0; }
-
-.add-key-form {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
-}
-
-.add-key-form .inp { font-size: var(--text-sm); padding: var(--sp-2) 10px; }
-
-/* ================================================================
-   CVE PLACEHOLDER
-   ================================================================ */
-.cve-empty {
-  text-align: center;
-  padding: 64px var(--sp-5);
-  color: var(--text-2);
-}
-
-.cve-empty h2 {
-  font-family: var(--mono);
-  font-size: var(--text-lg);
-  color: var(--text-1);
-  margin-bottom: var(--sp-2);
-}
-
-.cve-empty p {
-  font-size: var(--text-sm);
-  max-width: 440px;
-  margin: 0 auto;
-  line-height: 1.6;
-}
-
-.cve-empty p + p { margin-top: var(--sp-2); }
-
-/* ================================================================
-   EMPTY STATE
-   ================================================================ */
-.empty {
-  text-align: center;
-  padding: var(--sp-7) var(--sp-5);
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-}
-
-.empty-sm { padding: var(--sp-4) var(--sp-5); }
-
-/* ================================================================
-   TOAST
-   ================================================================ */
-.toast-container {
-  position: fixed;
-  bottom: var(--sp-5);
-  right: var(--sp-5);
-  z-index: 200;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.toast {
-  padding: var(--sp-3) var(--sp-4);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-  max-width: 360px;
-  opacity: 0;
-  transform: translateY(8px);
-  animation: toastIn 200ms ease forwards;
-}
-
-.toast-ok { background: var(--ok); color: #fff; }
-.toast-err { background: var(--err); color: #fff; }
-
-@keyframes toastIn {
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.toast-out {
-  animation: toastOut 150ms ease forwards;
-}
-
-@keyframes toastOut {
-  to { opacity: 0; transform: translateY(4px); }
-}
-
-/* ================================================================
-   RESPONSIVE
-   ================================================================ */
-@media (max-width: 600px) {
-  .hdr { padding: 0 var(--sp-3); gap: var(--sp-2); }
-  .hdr-nav button { padding: var(--sp-1) var(--sp-2); font-size: var(--text-xs); }
-  .main { padding: var(--sp-4) var(--sp-4) var(--sp-7); }
-  .src-grid { grid-template-columns: 1fr; }
-  .key-row { flex-wrap: wrap; }
-  .key-name { min-width: unset; width: 100%; }
-  .add-key-form { flex-wrap: wrap; }
-  .add-key-form .inp:first-child { flex: 1 0 100%; }
-}
-
-/* ================================================================
-   REDUCED MOTION
-   ================================================================ */
-/* Sign-in: form on the left, line art on the right. Uses the tokens above,
-   so it follows the theme. */
-body.signed-out .hdr, body.signed-out .ftr { display: none; }
-body.signed-out .main { max-width: none; padding: 0; }
-/* Sign-in, from the interface mock-up. Everything in the art panel is positioned
-   absolutely, so the art can never make the page taller than the form does. */
-.login { display: flex; flex-wrap: wrap; min-height: 100vh; min-height: 100dvh; background: var(--login-ground); color: var(--login-ink); font-size: 16px; line-height: 1.5; }
+  color-scheme: light;
+  --bg: #ffffff; --side: #eceaf5; --raised: #f4f3fa; --line: #c9c6dc; --ink: #1f1d33; --mute: #575470;
+  --accent: #31438f; --on: #ffffff; --focus: #31438f; --error: #b3261e; --good: #1d6b41;
+  --login-ground: #ffffff; --login-field: #f4f3fa; --login-line: #77749a;
+}
+[data-theme="contrast"] {
+  color-scheme: dark;
+  --bg: #000000; --side: #000000; --raised: #101010; --line: #ffffff; --ink: #ffffff; --mute: #ececec;
+  --accent: #ffe27a; --on: #000000; --focus: #9fd0ff; --error: #ffb3b3; --good: #a8f0c0;
+  --login-ground: #000000; --login-field: #101010; --login-line: #ffffff;
+}
+
+body { font: 400 16px/1.5 var(--sans); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+h1, h2 { font-family: var(--head); font-weight: 500; text-wrap: balance; overflow-wrap: anywhere; }
+h1 { font-size: clamp(28px, 3vw, 40px); line-height: 1.1; }
+h1:focus { outline: none; }
+h2 { font-size: 22px; line-height: 1.2; }
+h3 { font-size: 16px; font-weight: 600; }
+code { font: 400 14px/1.5 var(--mono); }
+a { color: inherit; }
+.mute { color: var(--mute); }
+.small { font-size: 14px; }
+.error { color: var(--error); }
+.good { color: var(--good); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* -- Frame: menu at the side, page beside it -- */
+.shell { display: flex; min-height: 100vh; min-height: 100dvh; }
+.side { flex: 0 0 240px; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; padding: 24px 16px; background: var(--side); display: flex; flex-direction: column; gap: 28px; }
+[data-theme="contrast"] .side { border-right: 1px solid var(--line); }
+.logo { --ring: 2.5px; --ring-color: var(--accent); display: block; width: 132px; aspect-ratio: 2123 / 403; margin: 4px 10px; fill: currentColor; }
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; font-weight: 500; text-decoration: none; }
+.nav a:hover, .nav a[aria-current] { background: var(--raised); }
+[data-theme="contrast"] .nav a[aria-current] { box-shadow: inset 0 0 0 2px var(--accent); }
+.nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.who { margin-top: auto; padding: 0 10px; display: flex; flex-direction: column; }
+.who b { font-weight: 600; overflow-wrap: anywhere; }
+.link { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.link:hover { text-decoration-thickness: 2px; }
+.main { flex: 1; min-width: 0; padding: clamp(24px, 3vw, 44px); }
+.page { max-width: 1240px; display: flex; flex-direction: column; gap: 24px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.tight { display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+
+/* -- Controls -- */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; }
+.btn:hover { border-color: var(--ink); }
+.btn.main-action { background: var(--accent); border-color: var(--accent); color: var(--on); }
+.btn.main-action:hover { filter: brightness(1.06); }
+.btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--line); }
+.inp { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); }
+.inp::placeholder { color: var(--mute); opacity: 1; }
+select.inp { width: auto; min-width: 120px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
+.field .inp { font-weight: 400; width: 100%; }
+
+/* -- Tables -- */
+.scroll { overflow-x: auto; }
+table { width: 100%; min-width: 620px; border-collapse: collapse; }
+th, td { text-align: left; padding: 15px 14px 15px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+thead th { color: var(--mute); font-size: 14px; font-weight: 500; padding-block: 10px; }
+tbody th { font-weight: 600; }
+td.actions { padding-block: 6px; }
+td.actions .row { min-height: 44px; }
+
+/* -- List with a detail panel -- */
+.split { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.list { flex: 1.3 1 440px; min-width: 0; border-top: 1px solid var(--line); }
+.item { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: space-between; align-items: center; width: 100%; padding: 18px 14px; border-bottom: 1px solid var(--line); }
+.item b { font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
+.item:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.item[aria-pressed="true"] { background: var(--raised); }
+[data-theme="contrast"] .item[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--accent); }
+.item:focus-visible { outline-offset: -3px; }
+.panel { flex: 1 1 360px; min-width: 0; padding: 24px; border-radius: 12px; background: var(--raised); display: flex; flex-direction: column; gap: 20px; }
+[data-theme="contrast"] .panel, [data-theme="contrast"] dialog { border: 1px solid var(--line); }
+.file { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.file a { overflow-wrap: anywhere; }
+.file span { white-space: nowrap; }
+.empty { padding: 28px 14px; color: var(--mute); }
+
+/* -- New dossier -- */
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 24px; }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+fieldset { border: 0; min-width: 0; }
+legend { font-weight: 600; }
+
+/* -- Settings -- */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 26px; border-bottom: 1px solid var(--line); }
+.tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 4px; border-bottom: 3px solid transparent; font-weight: 500; text-decoration: none; }
+.tabs a:hover { border-color: var(--line); }
+.tabs a[aria-current] { border-color: var(--accent); }
+.themes { display: flex; flex-wrap: wrap; gap: 16px; }
+.theme { flex: 1 1 200px; max-width: 280px; padding: 12px; border: 3px solid transparent; border-radius: 12px; background: var(--raised); font-weight: 600; display: flex; flex-direction: column; gap: 12px; }
+.theme[aria-pressed="true"] { border-color: var(--accent); }
+/* Each preview takes its colours from its own data-theme. */
+.preview { height: 96px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
+.preview i { height: 10px; width: 60%; border-radius: 5px; background: var(--ink); }
+.preview i + i { height: 6px; width: 80%; background: var(--mute); }
+.preview i + i + i { height: 18px; width: 34%; background: var(--accent); }
+
+/* -- Dialog and messages -- */
+dialog { margin: auto; width: min(460px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 12px; background: var(--bg); color: var(--ink); }
+dialog::backdrop { background: rgb(10 9 20 / .6); }
+dialog form { display: flex; flex-direction: column; gap: 18px; }
+.notes { position: fixed; right: 24px; bottom: 24px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+.note { max-width: 380px; padding: 14px 16px; border-radius: 8px; background: var(--ink); color: var(--bg); overflow-wrap: anywhere; }
+
+/* -- Sign-in. The art is positioned absolutely, so it can never make the page
+      taller than the form does. -- */
+body.signed-out .side { display: none; }
+body.signed-out .main { padding: 0; }
+.login { display: flex; flex-wrap: wrap; min-height: 100vh; min-height: 100dvh; background: var(--login-ground); }
 .login-form { flex: 1 1 400px; max-width: 100%; padding: 40px clamp(24px, 5vw, 72px); display: flex; flex-direction: column; justify-content: space-between; gap: 40px; }
 .login svg { display: block; fill: currentColor; }
-.login-logo { --ring: 2.5px; --ring-color: var(--login-accent); width: 156px; aspect-ratio: 2123 / 403; }
+.login .logo { width: 156px; margin: 0; }
 .login-body { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 380px; }
 .login h1 { font-size: 36px; line-height: 0; margin-bottom: 6px; }
 .login h1 svg { width: 2.996em; height: 1.05em; }
-.login p { color: var(--login-mute); }
+.login p { color: var(--mute); }
 .login-fields { display: flex; flex-direction: column; gap: 16px; }
-.login label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
-.login .inp { height: 48px; width: 100%; padding: 0 14px; border: 1px solid var(--login-line); border-radius: 8px; background: var(--login-field); color: var(--login-ink); font: 400 16px var(--sans); }
-.login .btn { height: 48px; justify-content: center; border: 0; border-radius: 8px; background: var(--login-accent); color: var(--login-on); font: 600 16px var(--sans); }
-.login .btn:hover { filter: brightness(1.06); }
-.login .inp:focus-visible, .login .btn:focus-visible { outline: 3px solid var(--login-focus); outline-offset: 2px; }
-.login-error { color: var(--login-error); }
-.login-error:empty { display: none; }
-.login-help { font-size: 14px; }
+.login .field { font-size: 14px; }
+.login .inp { height: 48px; padding: 0 14px; border-color: var(--login-line); background: var(--login-field); font-size: 16px; }
+.login .btn { min-height: 48px; font-size: 16px; }
+.login .error:empty { display: none; }
 .login-art { flex: 1.5 1 480px; min-height: 420px; position: relative; overflow: hidden; color: #fff;
   background: radial-gradient(60% 46% at 88% 6%, #8fa2e8 0%, rgba(143,162,232,0) 100%), radial-gradient(70% 60% at 8% 100%, #1e2560 0%, rgba(30,37,96,0) 100%), #31438f; }
 .login-art > * { position: absolute; }
@@ -814,123 +178,43 @@ body.signed-out .main { max-width: none; padding: 0; }
 .login-shade { width: 80%; height: 24%; left: 34%; top: 62%; transform: rotate(-42deg); border-radius: 50%; background: #27306f; filter: blur(60px); }
 .login .login-lines { width: 106%; aspect-ratio: 1; left: 12%; bottom: 200px; opacity: .8; fill: none; stroke: #fffaf0; stroke-width: 1.3; }
 .login-tagline { left: clamp(24px, 4vw, 56px); bottom: clamp(28px, 5vw, 56px); font-size: clamp(34px, 4vw, 54px); width: 7.123em; height: 2.11em; }
-[data-theme="dark"]  { --login-ground: #211f35; --login-ink: #f5f3fb; --login-mute: #c3c0da; --login-field: #2b2a44; --login-line: #6a688f; --login-accent: #f0dfa8; --login-on: #221f12; --login-focus: #a9b8ff; --login-error: #ffa3a3; }
-[data-theme="light"] { --login-ground: #ffffff; --login-ink: #1f1d33; --login-mute: #575470; --login-field: #f4f3fa; --login-line: #77749a; --login-accent: #31438f; --login-on: #ffffff; --login-focus: #31438f; --login-error: #b3261e; }
-.who { color: var(--text-1); font-size: var(--text-sm); }
-.people-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
-.people-row .grow { flex: 1 1 160px; }
-.people-form { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.people-form .inp { flex: 1 1 160px; }
-select.inp { width: auto; flex: 0 0 auto; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+@media (max-width: 780px) {
+  .shell { flex-direction: column; }
+  .side { flex: none; position: static; height: auto; padding: 16px; gap: 12px; }
+  .nav { flex-direction: row; flex-wrap: wrap; }
+  .who { margin: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .item, .nav a { transition: background-color .12s, border-color .12s; }
 }
 </style>
 </head>
-<body>
+<body class="signed-out">
 <div class="shell">
-
-  <header class="hdr">
-    <svg class="hdr-logo" role="img" aria-label="THEORY"><use href="/static/brand.svg#theory"/></svg>
-    <nav class="hdr-nav" id="nav" role="tablist">
-      <button role="tab" aria-selected="true" data-pg="query">Query</button>
-      <button role="tab" aria-selected="false" data-pg="history">History</button>
-      <button role="tab" aria-selected="false" data-pg="settings">Settings</button>
-      <button role="tab" aria-selected="false" data-pg="account" hidden>Account</button>
+  <div class="side">
+    <svg class="logo" role="img" aria-label="THEORY"><use href="/static/brand.svg#theory"/></svg>
+    <nav class="nav" id="nav" aria-label="Main">
+      <!-- Priorities goes first here, once there are ranked threats to show. -->
+      <a href="/dossiers" data-needs="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Dossiers</a>
+      <a href="/connectors" data-needs="manage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg>Connectors</a>
+      <a href="/settings" data-needs="read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</a>
     </nav>
-    <div class="hdr-right">
-      <span class="hdr-status" id="connStatus"></span>
-      <span class="who" id="who"></span>
-      <button class="btn btn-ghost btn-sm" id="signOut" hidden>Sign out</button>
-      <button class="hdr-theme" id="themeBtn" aria-label="Toggle theme"></button>
+    <div class="who">
+      <span class="error small" id="offline" role="status" hidden>Not connected. Is theory serve running?</span>
+      <b id="who-name"></b>
+      <span class="mute small" id="who-role"></span>
+      <button class="link" id="sign-out" type="button" hidden>Sign out</button>
     </div>
-  </header>
-
+  </div>
   <main class="main" id="root"></main>
-
-  <footer class="ftr">
-    <code>theory serve</code>
-  </footer>
 </div>
-
-<div class="toast-container" id="toasts"></div>
-
-<!-- ================================================================
-     PAGE TEMPLATES
-     ================================================================ -->
-
-<template id="t-query">
-  <div class="pg-hd">
-    <div class="pg-title">Generate dossier</div>
-    <div class="pg-sub">Threat actor intelligence pipeline</div>
-  </div>
-
-  <div class="card">
-    <div class="card-hd">Target actor</div>
-    <input class="inp inp-lg" id="q-actor" type="text"
-           placeholder="APT28, Lazarus Group, Volt Typhoon ..."
-           autocomplete="off" spellcheck="false" autofocus>
-  </div>
-
-  <div class="card">
-    <div class="card-hd">Intelligence sources</div>
-    <div class="src-grid" id="q-sources">
-      <div class="skel skel-block"></div>
-      <div class="skel skel-block"></div>
-      <div class="skel skel-block"></div>
-    </div>
-    <div class="src-actions" id="q-src-actions" hidden>
-      <button id="q-src-all">Select all</button>
-      <button id="q-src-none">Clear</button>
-      <button id="q-src-defaults">Defaults</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-hd">Output formats</div>
-    <div class="fmt-row" id="q-formats">
-      <div class="skel" style="width:80px;height:28px;display:inline-block"></div>
-      <div class="skel" style="width:60px;height:28px;display:inline-block"></div>
-      <div class="skel" style="width:90px;height:28px;display:inline-block"></div>
-    </div>
-  </div>
-
-  <div style="display:flex; justify-content:flex-end; margin-top:var(--sp-4);">
-    <button class="btn btn-accent" id="q-go">Generate dossier</button>
-  </div>
-
-  <div class="pipeline" id="q-pipeline" hidden></div>
-</template>
-
-<template id="t-history">
-  <div class="pg-hd">
-    <div class="pg-title">Dossier history</div>
-    <div class="pg-sub">Past runs stored in output/dossiers/</div>
-  </div>
-  <div class="card" id="h-list-card">
-    <div id="h-list">
-      <div class="skel skel-line"></div>
-      <div class="skel skel-line"></div>
-      <div class="skel skel-line" style="width:40%"></div>
-    </div>
-  </div>
-  <div id="h-detail" hidden>
-    <div class="back-link" id="h-back" tabindex="0" role="button">&#8592; Back</div>
-    <div class="card">
-      <div class="card-hd" id="h-detail-title"></div>
-      <div id="h-detail-files"></div>
-    </div>
-  </div>
-</template>
+<div class="notes" id="notes" role="status"></div>
 
 <template id="t-login">
   <div class="login">
     <form class="login-form" id="l-form">
-      <svg class="login-logo" role="img" aria-label="THEORY"><use href="/static/brand.svg#theory"/></svg>
+      <svg class="logo" role="img" aria-label="THEORY"><use href="/static/brand.svg#theory"/></svg>
       <div class="login-body">
         <div>
           <h1><svg role="img" aria-label="Sign in"><use href="/static/brand.svg#sign-in"/></svg></h1>
@@ -938,17 +222,17 @@ select.inp { width: auto; flex: 0 0 auto; }
         </div>
         <!-- Single sign-on and GitHub buttons go here once they work, above "or use a local account". -->
         <div class="login-fields">
-          <label>Name
+          <label class="field">Name
             <input class="inp" id="l-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
           </label>
-          <label>Password
+          <label class="field">Password
             <input class="inp" id="l-password" type="password" autocomplete="current-password" required>
           </label>
-          <div class="login-error" id="l-error" role="alert"></div>
-          <button class="btn" type="submit" id="l-go">Sign in</button>
+          <div class="error" id="l-error" role="alert"></div>
+          <button class="btn main-action" type="submit" id="l-go">Sign in</button>
         </div>
       </div>
-      <p class="login-help">Trouble signing in? Ask your workspace administrator.</p>
+      <p class="small">Trouble signing in? Ask your workspace administrator.</p>
     </form>
     <div class="login-art">
       <div class="login-glow"></div>
@@ -959,876 +243,604 @@ select.inp { width: auto; flex: 0 0 auto; }
   </div>
 </template>
 
-<template id="t-account">
-  <div class="pg-hd">
-    <div class="pg-title">Account</div>
-    <div class="pg-sub">Change your password</div>
-  </div>
-  <div class="card">
-    <form class="people-form" id="a-form">
-      <input class="inp" id="a-current" type="password" placeholder="Current password" aria-label="Current password"
-             autocomplete="current-password" required>
-      <input class="inp" id="a-new" type="password" placeholder="New password, 15 characters or more"
-             aria-label="New password" autocomplete="new-password" required>
-      <button class="btn btn-accent btn-sm" type="submit">Change</button>
-    </form>
-  </div>
-</template>
-
-<template id="t-settings">
-  <div class="pg-hd">
-    <div class="pg-title">Settings</div>
-    <div class="pg-sub">API keys and people</div>
-  </div>
-
-  <div class="notice">
-    <span class="notice-icon">&#x1f512;</span>
-    <div>
-      <span id="s-where"></span> Each key is sent only to the service it
-      belongs to, over HTTPS, by the collectors you enable.
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-hd">Configured keys</div>
-    <div id="s-keys">
-      <div class="skel skel-line"></div>
-      <div class="skel skel-line"></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-hd">Add a key</div>
-    <div class="add-key-form">
-      <input class="inp" id="s-new-name" placeholder="KEY_NAME" style="flex:0 0 160px;">
-      <input class="inp" id="s-new-val" type="password" placeholder="Value" style="flex:1;">
-      <button class="btn btn-accent btn-sm" id="s-add">Add</button>
-    </div>
-  </div>
-
-  <div id="s-team" hidden>
-    <div class="card">
-      <div class="card-hd">People</div>
-      <div id="s-people"></div>
-    </div>
-    <div class="card">
-      <div class="card-hd">Add a person</div>
-      <form class="people-form" id="s-person">
-        <input class="inp" id="s-person-name" placeholder="Name" aria-label="Name" autocomplete="off" required>
-        <input class="inp" id="s-person-password" type="password" placeholder="First password, 15 characters or more"
-               aria-label="First password" autocomplete="new-password" required>
-        <select class="inp" id="s-person-role" aria-label="Role"></select>
-        <button class="btn btn-accent btn-sm" type="submit">Add</button>
-      </form>
-    </div>
-    <div class="card">
-      <div class="card-hd">Recent activity</div>
-      <div id="s-audit"></div>
-    </div>
-  </div>
-</template>
-
-<!-- ================================================================
-     APPLICATION
-     ================================================================ -->
 <script>
 (function () {
   "use strict";
 
-  /* ==============================================================
-     SESSION TOKEN
+  const $ = (id) => document.getElementById(id);
+  const root = $("root");
 
-     The server generates a per-process token and embeds it in the
-     launch URL fragment (#token=...). We read it here and include
-     it in every API request. Fragments are never sent to a server,
-     so the token stays out of Referer headers and proxy logs.
-     ============================================================== */
-  let SESSION_TOKEN = "";
+  /* The server puts a one-run token in the link it prints (#token=...). Fragments
+     are never sent to a server, so it stays out of Referer headers and logs. */
+  let TOKEN = "";
+  const inLink = location.hash.match(/token=([^&]+)/);
+  if (inLink) {
+    TOKEN = decodeURIComponent(inLink[1]);
+    history.replaceState(null, "", location.pathname);
+  }
 
-  function extractToken() {
-    const hash = window.location.hash;
-    if (hash) {
-      const m = hash.match(/token=([^&]+)/);
-      if (m) {
-        SESSION_TOKEN = decodeURIComponent(m[1]);
-        // Clean the token from the visible URL without reloading
-        if (history.replaceState) {
-          history.replaceState(null, "", window.location.pathname);
-        }
-      }
+  let user = null;          // who is signed in, or the local user when sign-in is off
+  let signIn = false;       // are there accounts?
+  const may = (permission) => user !== null && user.permissions.includes(permission);
+
+  /* ── Building the page ──────────────────────────────────────────────────
+     Text only ever goes in as text, never as HTML, so a name taken from a feed
+     cannot become markup. */
+  function el(tag, attributes, ...children) {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes || {})) {
+      if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+      else if (name in node && typeof value === "boolean") node[name] = value;
+      else if (value !== null && value !== undefined) node.setAttribute(name, value);
     }
+    node.append(...children.flat().filter((child) => child !== null && child !== undefined));
+    return node;
+  }
+  const button = (label, onclick, main) =>
+    el("button", { type: "button", class: main ? "btn main-action" : "btn", onclick }, label);
+  const heading = (title, about, ...actions) =>
+    el("div", { class: "top" },
+      el("div", { class: "tight" }, el("h1", { tabindex: "-1" }, title), about ? el("div", { class: "mute" }, about) : null),
+      ...actions);
+  const table = (columns, rows) =>
+    el("div", { class: "scroll" }, el("table", null,
+      el("thead", null, el("tr", null, columns.map(([name, width]) => el("th", { scope: "col", style: "width:" + width }, name)))),
+      el("tbody", null, rows.map((cells) => el("tr", null, cells.map((cell, i) =>
+        cell instanceof HTMLTableCellElement ? cell : el(i ? "td" : "th", i ? null : { scope: "row" }, cell)))))));
+  const failed = (what, error) => el("div", { class: "empty" }, what + " " + error.message);
+  const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+  function when(date) {
+    const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
+    if (days === 0) return "Today, " + time;
+    if (days === 1) return "Yesterday, " + time;
+    return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) + ", " + time;
   }
 
-  extractToken();
-
-  /* ==============================================================
-     THEME
-     ============================================================== */
-  const html = document.documentElement;
-  const themeBtn = document.getElementById("themeBtn");
-  const THEME_KEY = "theory-theme";
-
-  function applyTheme(t) {
-    html.dataset.theme = t;
-    themeBtn.textContent = t === "dark" ? "☀" : "☾";
-    try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
+  function note(text) {
+    const box = el("div", { class: "note" }, text);
+    $("notes").append(box);
+    setTimeout(() => box.remove(), 5000);
   }
 
-  (function () {
-    var saved;
-    try { saved = localStorage.getItem(THEME_KEY); } catch (_) {}
-    applyTheme(saved || "dark");
-  })();
-
-  themeBtn.addEventListener("click", function () {
-    applyTheme(html.dataset.theme === "dark" ? "light" : "dark");
-  });
-
-  /* ==============================================================
-     CONNECTION STATUS
-     ============================================================== */
-  var connEl = document.getElementById("connStatus");
-
-  function setConn(ok) {
-    connEl.textContent = ok ? "connected" : "disconnected";
-    connEl.style.color = ok ? "var(--ok)" : "var(--err)";
-  }
-
-  /* ==============================================================
-     TOAST
-     ============================================================== */
-  var toastsEl = document.getElementById("toasts");
-
-  function toast(msg, type) {
-    type = type || "ok";
-    var el = document.createElement("div");
-    el.className = "toast toast-" + type;
-    el.textContent = msg;
-    toastsEl.appendChild(el);
-    setTimeout(function () {
-      el.classList.add("toast-out");
-      setTimeout(function () { el.remove(); }, 150);
-    }, 3000);
-  }
-
-  /* ==============================================================
-     ROUTER
-     ============================================================== */
-  var root = document.getElementById("root");
-  var navBtns = document.querySelectorAll("#nav button");
-  var currentPage = null;
-
-  function go(page) {
-    if (page === currentPage) return;
-    currentPage = page;
-    var tpl = document.getElementById("t-" + page);
-    root.innerHTML = "";
-    if (tpl) root.appendChild(tpl.content.cloneNode(true));
-    navBtns.forEach(function (b) {
-      b.setAttribute("aria-selected", b.dataset.pg === page);
+  /* One dialog for every question. `act` gets the typed values. If it throws, the
+     dialog stays open with the reason, so nothing has to be typed again. */
+  function ask({ title, text, fields, action, act }) {
+    const error = el("div", { class: "error", role: "alert", hidden: true });
+    const go = el("button", { class: "btn main-action", type: "submit" }, action);
+    const inputs = (fields || []).map((field) => {
+      const input = field.options
+        ? el("select", { class: "inp" }, field.options.map(([value, label]) => el("option", { value, selected: value === field.value }, label)))
+        : el("input", { class: "inp", type: field.type || "text", autocomplete: field.autocomplete || "off", autocapitalize: "none", spellcheck: "false", required: true });
+      return { name: field.name, input, label: el("label", { class: "field" }, field.label, input, field.hint ? el("span", { class: "mute small" }, field.hint) : null) };
     });
-    var init = { query: initQuery, history: initHistory, settings: initSettings, account: initAccount };
-    if (init[page]) init[page]();
+    const box = el("dialog", { "aria-label": title, onclose: () => box.remove() },
+      el("form", {
+        onsubmit: async (event) => {
+          event.preventDefault();
+          go.disabled = true;
+          error.hidden = true;
+          try {
+            await act(Object.fromEntries(inputs.map(({ name, input }) => [name, input.value])));
+            box.close();
+          } catch (e) {
+            error.textContent = e.message;
+            error.hidden = false;
+          } finally {
+            go.disabled = false;
+          }
+        },
+      }, el("h2", null, title), text ? el("p", { class: "mute" }, text) : null, inputs.map((i) => i.label), error,
+      el("div", { class: "row" }, go, button("Cancel", () => box.close()))));
+    document.body.append(box);
+    box.showModal();
   }
 
-  navBtns.forEach(function (b) {
-    b.addEventListener("click", function () { go(b.dataset.pg); });
-  });
-
-  /* ==============================================================
-     API HELPERS
-     ============================================================== */
-  function apiHeaders(extra) {
-    var h = { "X-Theory-Token": SESSION_TOKEN };
-    if (extra) {
-      for (var k in extra) h[k] = extra[k];
-    }
-    return h;
-  }
-
-  async function api(path, opts) {
-    opts = opts || {};
-    opts.headers = apiHeaders(opts.headers);
+  /* ── Server ─────────────────────────────────────────────────────────── */
+  async function api(path, method, body) {
     // The server refuses any change that is not sent as JSON, DELETE included.
-    if (opts.method && !opts.headers["Content-Type"]) {
-      opts.headers["Content-Type"] = "application/json";
-    }
-
-    var res;
+    const options = { method: method || "GET", headers: { "X-Theory-Token": TOKEN } };
+    if (method) options.headers["Content-Type"] = "application/json";
+    if (body !== undefined) options.body = JSON.stringify(body);
+    let response;
     try {
-      res = await fetch("/api" + path, opts);
-    } catch (e) {
-      setConn(false);
-      throw new Error("Network error — is theory serve running?");
+      response = await fetch("/api" + path, options);
+    } catch (_) {
+      $("offline").hidden = false;
+      throw new Error("THEORY did not answer. Is theory serve still running?");
     }
+    $("offline").hidden = true;
+    if (response.ok) return response.json();
+    const answer = await response.json().catch(() => ({}));
+    // The session ended: expired, signed out elsewhere, or account disabled.
+    if (response.status === 401 && signIn && user) showLogin();
+    throw new Error(typeof answer.detail === "string" ? answer.detail : response.statusText);
+  }
+  // Links and event streams cannot carry a header, so the token goes in the address.
+  const withToken = (path) => "/api" + path + (signIn ? "" : "?token=" + encodeURIComponent(TOKEN));
+  const part = encodeURIComponent;
 
-    setConn(true);
+  /* ── Moving around ──────────────────────────────────────────────────── */
+  const PAGES = {
+    dossiers: { needs: "read", title: "Dossiers", show: showDossiers },
+    new: { needs: "run", title: "New dossier", show: showNew },
+    connectors: { needs: "manage", title: "Connectors", show: showConnectors },
+    settings: { needs: "read", title: "Settings", show: showSettings },
+  };
+  let visit = 0;            // counts pages shown, so a slow answer cannot draw over a newer page
 
-    if (!res.ok) {
-      var body;
-      try { body = await res.json(); } catch (_) { body = {}; }
-      // The session ended: expired, signed out elsewhere, or account disabled.
-      if (res.status === 401 && signedIn) showLogin();
-      throw new Error(body.detail || res.statusText);
+  async function show(moveFocus) {
+    let [name, ...rest] = location.pathname.split("/").filter(Boolean);
+    if (!Object.hasOwn(PAGES, name || "") || !may(PAGES[name].needs)) {
+      name = "dossiers";
+      rest = [];
+      history.replaceState(null, "", "/dossiers");
     }
-    return res.json();
+    document.title = PAGES[name].title + " · THEORY";
+    for (const link of $("nav").children) {
+      const here = link.pathname === "/" + (name === "new" ? "dossiers" : name);
+      if (here) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    const mine = ++visit;
+    const page = el("div", { class: "page" });
+    root.replaceChildren(page);
+    const ready = PAGES[name].show(page, rest.map(decodeURIComponent), () => mine === visit);
+    if (moveFocus) page.querySelector("h1")?.focus();
+    await ready;
   }
 
-  function post(path, body) {
-    return api(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+  function go(path) {
+    if (path !== location.pathname) history.pushState(null, "", path);
+    scrollTo(0, 0);
+    show(true);
   }
 
-  /* ==============================================================
-     SIGNING IN
-     ============================================================== */
-  var signedIn = false;
+  addEventListener("popstate", () => { if (user) show(true); });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[href^='/']");
+    if (!link || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    go(link.pathname);
+  });
 
-  // What each page needs. The server enforces this; here it only hides
-  // pages that would be refused.
-  var pageNeeds = { query: "run", history: "read", settings: "manage", account: "read" };
-
-  function enter(user, signIn) {
-    signedIn = signIn;
+  /* ── Signing in ─────────────────────────────────────────────────────── */
+  function enter(person, accounts) {
+    user = person;
+    signIn = accounts;
     document.body.classList.remove("signed-out");
-    document.getElementById("who").textContent = signIn ? user.name + " · " + user.role : "";
-    document.getElementById("signOut").hidden = !signIn;
-    var first = null;
-    navBtns.forEach(function (b) {
-      var allowed = user.permissions.indexOf(pageNeeds[b.dataset.pg]) !== -1 &&
-        (signIn || b.dataset.pg !== "account");
-      b.hidden = !allowed;
-      if (allowed && !first) first = b.dataset.pg;
-    });
-    currentPage = null;
-    go(first);
+    $("who-name").textContent = signIn ? user.name : "This computer";
+    $("who-role").textContent = signIn ? capital(user.role) : "Sign-in is off";
+    $("sign-out").hidden = !signIn;
+    for (const link of $("nav").children) link.hidden = !may(link.dataset.needs);
+    show();
   }
 
   function showLogin() {
-    signedIn = false;
-    currentPage = null;
+    user = null;
+    signIn = true;
+    visit++;
+    document.title = "Sign in · THEORY";
+    document.querySelectorAll("dialog").forEach((box) => box.remove());
     document.body.classList.add("signed-out");
-    root.innerHTML = "";
-    root.appendChild(document.getElementById("t-login").content.cloneNode(true));
-    drawRing(document.getElementById("l-lines"), 24);
-
-    var error = document.getElementById("l-error");
-    var button = document.getElementById("l-go");
-    var password = document.getElementById("l-password");
-    document.getElementById("l-name").focus();
-    document.getElementById("l-form").addEventListener("submit", async function (event) {
+    root.replaceChildren($("t-login").content.cloneNode(true));
+    drawRing($("l-lines"), 24);
+    const [name, password, error, submit] = [$("l-name"), $("l-password"), $("l-error"), $("l-go")];
+    name.focus();
+    $("l-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       error.textContent = "";
-      button.disabled = true;
+      submit.disabled = true;
       try {
-        var data = await post("/login", {
-          name: document.getElementById("l-name").value, password: password.value,
-        });
-        enter(data.user, true);
+        enter((await api("/login", "POST", { name: name.value, password: password.value })).user, true);
       } catch (e) {
         error.textContent = e.message;
         password.value = "";
         password.focus();
       } finally {
-        button.disabled = false;
+        submit.disabled = false;
       }
     });
   }
 
   // The Threatcraft line mark: a circle that narrows and turns into an ellipse.
   function drawRing(svg, count) {
-    for (var i = 0; i < count; i++) {
-      var part = i / (count - 1);
-      var line = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
-      line.setAttribute("cx", 410);
-      line.setAttribute("cy", 410);
-      line.setAttribute("rx", 400);
-      line.setAttribute("ry", 400 - 264 * part);
-      line.setAttribute("transform", "rotate(" + (-27 - 18 * part) + " 410 410)");
-      svg.appendChild(line);
+    for (let i = 0; i < count; i++) {
+      const step = i / (count - 1);
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+      const shape = { cx: 410, cy: 410, rx: 400, ry: 400 - 264 * step, transform: `rotate(${-27 - 18 * step} 410 410)` };
+      for (const [name, value] of Object.entries(shape)) line.setAttribute(name, value);
+      svg.append(line);
     }
   }
 
-  document.getElementById("signOut").addEventListener("click", async function () {
-    try { await post("/logout", {}); } catch (_) { /* already signed out */ }
+  $("sign-out").addEventListener("click", async () => {
+    try { await api("/logout", "POST", {}); } catch (_) { /* already signed out */ }
+    history.replaceState(null, "", "/");
     showLogin();
   });
 
-  /* ==============================================================
-     QUERY PAGE
-     ============================================================== */
-  var enabledSources = new Set();
-  var defaultSourceIds = new Set();
-  var selectedFormats = new Set(["all"]);
-  var allSourcesList = [];
-
-  async function initQuery() {
-    var actorInp   = document.getElementById("q-actor");
-    var srcGrid    = document.getElementById("q-sources");
-    var srcActions = document.getElementById("q-src-actions");
-    var fmtRow     = document.getElementById("q-formats");
-    var goBtn      = document.getElementById("q-go");
-    var pipelineEl = document.getElementById("q-pipeline");
-
-    // Load sources
+  /* ── Dossiers ───────────────────────────────────────────────────────── */
+  async function showDossiers(page, [wanted], current) {
+    page.append(heading("Dossiers", "What THEORY has collected about each threat actor.",
+      may("run") ? el("a", { class: "btn main-action", href: "/new" }, "New dossier") : null));
+    let dossiers;
     try {
-      var data = await api("/sources");
-      allSourcesList = data.sources;
-      defaultSourceIds = new Set(allSourcesList.filter(function (s) { return s.enabled; }).map(function (s) { return s.id; }));
-      enabledSources = new Set(defaultSourceIds);
-      renderSources(srcGrid, allSourcesList);
-      srcActions.hidden = false;
-
-      document.getElementById("q-src-all").addEventListener("click", function () {
-        enabledSources = new Set(allSourcesList.map(function (s) { return s.id; }));
-        refreshSourceGrid(srcGrid);
-      });
-      document.getElementById("q-src-none").addEventListener("click", function () {
-        enabledSources = new Set();
-        refreshSourceGrid(srcGrid);
-      });
-      document.getElementById("q-src-defaults").addEventListener("click", function () {
-        enabledSources = new Set(defaultSourceIds);
-        refreshSourceGrid(srcGrid);
-      });
+      ({ dossiers } = await api("/history"));
     } catch (e) {
-      srcGrid.innerHTML = '<div class="empty empty-sm">Could not load sources. ' + esc(e.message) + '</div>';
+      return page.append(failed("The dossiers could not be loaded.", e));
+    }
+    if (!current()) return;
+    if (!dossiers.length) {
+      return page.append(el("div", { class: "empty" }, may("run")
+        ? "No dossiers yet. Make the first one with New dossier."
+        : "No dossiers yet. An analyst or an admin can make the first one."));
     }
 
-    // Load formats
-    try {
-      var fdata = await api("/formats");
-      renderFormats(fmtRow, fdata.formats);
-    } catch (e) {
-      fmtRow.innerHTML = '<div class="empty empty-sm">Could not load formats.</div>';
+    const search = el("input", { class: "inp", type: "search", id: "filter", placeholder: "Filter by name", oninput: draw });
+    const list = el("div", { class: "list" });
+    const panel = el("section", { class: "panel", "aria-label": "Dossier files" });
+    page.append(el("div", null, el("label", { class: "sr", for: "filter" }, "Filter dossiers"), search),
+      el("div", { class: "split" }, list, panel));
+    let chosen = dossiers.find((d) => d.name === wanted) || dossiers[0];
+
+    function draw() {
+      const shown = dossiers.filter((d) => d.name.toLowerCase().includes(search.value.trim().toLowerCase()));
+      list.replaceChildren(...shown.map((d) => el("button", {
+        type: "button", class: "item", "aria-pressed": String(d === chosen),
+        onclick: (event) => {
+          chosen = d;
+          history.replaceState(null, "", "/dossiers/" + part(d.name));
+          for (const item of list.children) item.setAttribute("aria-pressed", String(item === event.currentTarget));
+          open();
+        },
+      }, el("b", null, d.name), el("span", { class: "mute small" }, when(new Date(d.created))))));
+      if (!shown.length) list.append(el("div", { class: "empty" }, "Nothing matches. Clear the filter to see every dossier."));
     }
 
-    // Generate button
-    goBtn.addEventListener("click", function () {
-      startDossier(actorInp, goBtn, pipelineEl);
-    });
-
-    actorInp.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") goBtn.click();
-    });
-  }
-
-  function renderSources(container, sources) {
-    container.innerHTML = "";
-    sources.forEach(function (s) {
-      var el = document.createElement("div");
-      el.className = "src";
-      el.dataset.on = enabledSources.has(s.id);
-      el.dataset.sid = s.id;
-      el.innerHTML =
-        '<span class="src-dot"></span>' +
-        '<span class="src-name">' + esc(s.name) + '</span>' +
-        '<span class="src-type">' + esc(s.type) + '</span>';
-      el.addEventListener("click", function () {
-        if (enabledSources.has(s.id)) enabledSources.delete(s.id);
-        else enabledSources.add(s.id);
-        el.dataset.on = enabledSources.has(s.id);
-      });
-      container.appendChild(el);
-    });
-  }
-
-  function refreshSourceGrid(container) {
-    container.querySelectorAll(".src").forEach(function (el) {
-      el.dataset.on = enabledSources.has(el.dataset.sid);
-    });
-  }
-
-  function renderFormats(container, formats) {
-    container.innerHTML = "";
-    formats.forEach(function (f) {
-      var el = document.createElement("button");
-      el.className = "fmt";
-      el.dataset.on = selectedFormats.has(f.id);
-      el.dataset.fid = f.id;
-      el.textContent = f.label;
-      el.addEventListener("click", function () {
-        if (f.id === "all") {
-          selectedFormats = new Set(["all"]);
-        } else {
-          selectedFormats.delete("all");
-          if (selectedFormats.has(f.id)) selectedFormats.delete(f.id);
-          else selectedFormats.add(f.id);
-          if (selectedFormats.size === 0) selectedFormats.add("all");
-        }
-        container.querySelectorAll(".fmt").forEach(function (c) {
-          c.dataset.on = selectedFormats.has(c.dataset.fid);
-        });
-      });
-      container.appendChild(el);
-    });
-  }
-
-  async function startDossier(actorInp, goBtn, pipelineEl) {
-    var actor = actorInp.value.trim();
-    if (!actor) { actorInp.focus(); return; }
-
-    goBtn.disabled = true;
-    goBtn.dataset.loading = "true";
-    goBtn.textContent = "Starting…";
-    pipelineEl.hidden = false;
-
-    // Pre-render step rows
-    var stepMeta = [];
-    try {
-      var d = await api("/pipeline-steps");
-      stepMeta = d.steps;
-    } catch (_) {}
-
-    pipelineEl.innerHTML =
-      '<div class="card">' +
-        '<div class="card-hd">Pipeline</div>' +
-        '<div id="pp-steps"></div>' +
-        '<div id="pp-banner"></div>' +
-      '</div>';
-
-    var stepsEl  = document.getElementById("pp-steps");
-    var bannerEl = document.getElementById("pp-banner");
-
-    var stepEls = {};
-    stepMeta.forEach(function (s) {
-      var row = document.createElement("div");
-      row.className = "step-row";
-      row.innerHTML =
-        '<span class="step-ind" data-s="pending">' + s.index + '</span>' +
-        '<span class="step-label" data-s="pending">' + esc(s.description) + '</span>' +
-        '<span class="step-dur"></span>';
-      stepsEl.appendChild(row);
-      stepEls[s.id] = row;
-    });
-
-    // Start pipeline
-    try {
-      var res = await post("/dossier", {
-        actor: actor,
-        sources: Array.from(enabledSources),
-        formats: Array.from(selectedFormats),
-      });
-      subscribeSSE(res.job_id, stepEls, stepsEl, bannerEl, goBtn);
-    } catch (e) {
-      bannerEl.innerHTML = renderBanner("err", esc(e.message));
-      resetGoBtn(goBtn);
-    }
-  }
-
-  function subscribeSSE(jobId, stepEls, stepsEl, bannerEl, goBtn) {
-    // EventSource can't send custom headers, so pass the token as a query param.
-    var url = "/api/dossier/" + jobId + "/progress?token=" + encodeURIComponent(SESSION_TOKEN);
-    var es = new EventSource(url);
-
-    function finish() {
-      es.close();
-      resetGoBtn(goBtn);
-    }
-
-    es.addEventListener("started", function () {});
-
-    es.addEventListener("step", function (e) {
-      var d = JSON.parse(e.data);
-      var row = stepEls[d.id];
-      if (!row) {
-        row = document.createElement("div");
-        row.className = "step-row";
-        row.innerHTML =
-          '<span class="step-ind" data-s="pending">' + d.step + '</span>' +
-          '<span class="step-label" data-s="pending">' + esc(d.description) + '</span>' +
-          '<span class="step-dur"></span>';
-        stepsEl.appendChild(row);
-        stepEls[d.id] = row;
-      }
-      row.querySelector(".step-ind").dataset.s = "running";
-      row.querySelector(".step-label").dataset.s = "running";
-      row.querySelector(".step-label").textContent = d.description;
-    });
-
-    es.addEventListener("step_done", function (e) {
-      var d = JSON.parse(e.data);
-      var row = stepEls[d.id];
-      if (!row) return;
-      row.querySelector(".step-ind").dataset.s = "done";
-      row.querySelector(".step-ind").textContent = "✓";
-      row.querySelector(".step-label").dataset.s = "done";
-      var dur = row.querySelector(".step-dur");
-      if (d.duration_ms !== undefined) {
-        dur.textContent = d.duration_ms < 1000
-          ? d.duration_ms + "ms"
-          : (d.duration_ms / 1000).toFixed(1) + "s";
-      }
-    });
-
-    es.addEventListener("complete", function (e) {
-      var d = JSON.parse(e.data);
-      var sec = (d.total_duration_ms / 1000).toFixed(1);
-      var msg = "Dossier complete for <strong>" + esc(d.actor) + "</strong> in " + sec + "s";
-      if (d.files && d.files.length) {
-        msg += " · " + d.files.length + " file" + (d.files.length > 1 ? "s" : "");
-      }
-      bannerEl.innerHTML = renderBanner("ok", msg);
-      toast("Dossier generated for " + d.actor);
-      finish();
-    });
-
-    es.addEventListener("error", function (e) {
-      var msg = "Pipeline error";
-      try { msg = JSON.parse(e.data).message; } catch (_) {}
-      bannerEl.innerHTML = renderBanner("err", esc(msg));
-      Object.values(stepEls).forEach(function (row) {
-        var ind = row.querySelector(".step-ind");
-        if (ind.dataset.s === "running") {
-          ind.dataset.s = "error";
-          ind.textContent = "✗";
-          row.querySelector(".step-label").dataset.s = "error";
-        }
-      });
-      finish();
-    });
-
-    es.onerror = function () { finish(); };
-  }
-
-  function resetGoBtn(btn) {
-    btn.disabled = false;
-    btn.dataset.loading = "false";
-    btn.textContent = "Generate dossier";
-  }
-
-  function renderBanner(type, html) {
-    var icon = type === "ok" ? "✓" : "✗";
-    var cls  = type === "ok" ? "banner-ok" : "banner-err";
-    return '<div class="banner ' + cls + '">' +
-      '<span>' + icon + '</span>' +
-      '<span>' + html + '</span>' +
-    '</div>';
-  }
-
-  /* ==============================================================
-     HISTORY PAGE
-     ============================================================== */
-  async function initHistory() {
-    var listCard  = document.getElementById("h-list-card");
-    var listEl    = document.getElementById("h-list");
-    var detailEl  = document.getElementById("h-detail");
-    var backBtn   = document.getElementById("h-back");
-
-    backBtn.addEventListener("click", function () {
-      detailEl.hidden = true;
-      listCard.hidden = false;
-    });
-    backBtn.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); backBtn.click(); }
-    });
-
-    try {
-      var data = await api("/history");
-      var dossiers = data.dossiers;
-      if (!dossiers.length) {
-        listEl.innerHTML = '<div class="empty">No dossiers yet. Generate one from the Query tab.</div>';
-        return;
-      }
-      listEl.innerHTML = "";
-      dossiers.forEach(function (d) {
-        var row = document.createElement("div");
-        row.className = "dossier-row";
-        row.tabIndex = 0;
-        row.setAttribute("role", "button");
-        var date = new Date(d.created).toLocaleDateString(undefined, {
-          year: "numeric", month: "short", day: "numeric",
-          hour: "2-digit", minute: "2-digit",
-        });
-        var size = formatBytes(d.total_size || 0);
-        row.innerHTML =
-          '<div class="dossier-info">' +
-            '<div class="dossier-name">' + esc(d.name) + '</div>' +
-            '<div class="dossier-meta">' + d.file_count + ' files · ' + size + ' · ' + date + '</div>' +
-          '</div>' +
-          '<span class="dossier-arrow">›</span>';
-        row.addEventListener("click", function () { openDossier(d.name, listCard, detailEl); });
-        row.addEventListener("keydown", function (e) {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); row.click(); }
-        });
-        listEl.appendChild(row);
-      });
-    } catch (e) {
-      listEl.innerHTML = '<div class="empty">Could not load history. ' + esc(e.message) + '</div>';
-    }
-  }
-
-  async function openDossier(name, listCard, detailEl) {
-    listCard.hidden = true;
-    detailEl.hidden = false;
-    document.getElementById("h-detail-title").textContent = name;
-    var filesEl = document.getElementById("h-detail-files");
-    filesEl.innerHTML =
-      '<div class="skel skel-line"></div>' +
-      '<div class="skel skel-line"></div>' +
-      '<div class="skel skel-line" style="width:40%"></div>';
-
-    try {
-      var data = await api("/history/" + encodeURIComponent(name));
-      var files = data.files;
-      filesEl.innerHTML = "";
-      files.forEach(function (f) {
-        var el = document.createElement("div");
-        el.className = "flist-item";
-        el.innerHTML =
-          '<span class="flist-icon">' + fileIcon(f.ext) + '</span>' +
-          '<a class="flist-name" href="/api/history/' +
-            encodeURIComponent(name) + '/' + encodeURIComponent(f.name) +
-            '?token=' + encodeURIComponent(SESSION_TOKEN) +
-            '" target="_blank">' + esc(f.name) + '</a>' +
-          '<span class="flist-size">' + esc(f.size_display) + '</span>';
-        filesEl.appendChild(el);
-      });
-      if (!files.length) {
-        filesEl.innerHTML = '<div class="empty empty-sm">No files in this dossier.</div>';
-      }
-    } catch (e) {
-      filesEl.innerHTML = '<div class="empty empty-sm">Could not load files. ' + esc(e.message) + '</div>';
-    }
-  }
-
-  function fileIcon(ext) {
-    var m = {
-      ".html": "◈", ".json": "{ }",  ".csv": "▦",
-      ".md":   "✎", ".yaml": "◆", ".yml": "◆",
-    };
-    return m[ext] || "■";
-  }
-
-  /* ==============================================================
-     SETTINGS PAGE
-     ============================================================== */
-  async function initSettings() {
-    // Before loading: the keychain can take a moment, and Add must work meanwhile.
-    document.getElementById("s-add").addEventListener("click", async function () {
-      var nameInp = document.getElementById("s-new-name");
-      var valInp  = document.getElementById("s-new-val");
-      var name = nameInp.value.trim();
-      var val  = valInp.value;
-      if (!name || !val) { nameInp.focus(); return; }
-
+    async function open() {
+      const dossier = chosen;
+      const files = el("div");
+      panel.replaceChildren(
+        el("div", { class: "tight" }, el("h2", null, dossier.name),
+          el("div", { class: "mute" }, "Last changed: " + when(new Date(dossier.created)))),
+        files);
       try {
-        await api("/settings/" + encodeURIComponent(name), {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ value: val }),
-        });
-        nameInp.value = "";
-        valInp.value  = "";
-        toast("Added " + name);
-        await loadKeys();
+        const found = (await api("/history/" + part(dossier.name))).files;
+        if (dossier !== chosen) return;
+        files.replaceChildren(...found.map((f) => el("div", { class: "file" },
+          el("a", { href: withToken("/history/" + part(dossier.name) + "/" + part(f.name)), target: "_blank", rel: "noopener" }, f.name),
+          el("span", { class: "mute small" }, f.size_display))));
+        if (!found.length) files.append(el("div", { class: "mute" }, "This dossier has no files."));
       } catch (e) {
-        toast("Error: " + e.message, "err");
+        if (dossier === chosen) files.replaceChildren(failed("The files could not be loaded.", e));
       }
-    });
+    }
 
-    if (signedIn) initTeam();
-    await loadKeys();
+    draw();
+    await open();
   }
 
-  function initAccount() {
-    var form = document.getElementById("a-form");
-    form.addEventListener("submit", async function (event) {
-      event.preventDefault();
-      try {
-        await post("/password", {
-          current: document.getElementById("a-current").value,
-          new: document.getElementById("a-new").value,
-        });
-        form.reset();
-        toast("Password changed. Other devices are signed out.");
-      } catch (e) {
-        toast(e.message, "err");
-      }
-    });
-  }
-
-  async function initTeam() {
-    document.getElementById("s-team").hidden = false;
-    document.getElementById("s-person").addEventListener("submit", async function (event) {
-      event.preventDefault();
-      var name = document.getElementById("s-person-name");
-      var password = document.getElementById("s-person-password");
-      if (await changeTeam("Added " + name.value, "POST", "/users", {
-        name: name.value, password: password.value,
-        role: document.getElementById("s-person-role").value,
-      })) { name.value = ""; password.value = ""; }
-    });
-    await loadTeam();
-  }
-
-  async function changeTeam(done, method, path, body) {
+  async function showNew(page, _, current) {
+    page.append(heading("New dossier", "Collects what your sources know about one threat actor."));
+    let sources, formats;
     try {
-      await api(path, { method: method, body: JSON.stringify(body) });
-      toast(done);
-      return true;
+      [{ sources }, { formats }] = await Promise.all([api("/sources"), api("/formats")]);
     } catch (e) {
-      toast(e.message, "err");
-      return false;
-    } finally {
-      if (signedIn) await loadTeam();
+      return page.append(failed("The sources could not be loaded.", e));
+    }
+    if (!current()) return;
+
+    const actor = el("input", { class: "inp", id: "actor", placeholder: "APT28, Lazarus Group or Volt Typhoon", autocomplete: "off", spellcheck: "false", required: true });
+    const boxes = sources.map((s) => ({ source: s, input: el("input", { type: "checkbox", checked: s.enabled }) }));
+    const pick = (test) => () => boxes.forEach(({ source, input }) => { input.checked = test(source); });
+    const group = (title, type) => el("fieldset", null, el("legend", null, title),
+      el("div", { class: "checks" }, boxes.filter((b) => b.source.type === type)
+        .map((b) => el("label", { class: "check", title: b.source.description }, b.input, b.source.name))));
+
+    const wanted = new Set(["all"]);
+    const formatButtons = formats.map((f) => [f.id, el("button", {
+      type: "button", class: "btn",
+      onclick: () => {
+        if (f.id === "all") wanted.clear();
+        else wanted.delete("all");
+        if (!wanted.delete(f.id)) wanted.add(f.id);
+        if (!wanted.size) wanted.add("all");
+        drawFormats();
+      },
+    }, f.label)]);
+    const drawFormats = () => formatButtons.forEach(([id, b]) => b.setAttribute("aria-pressed", String(wanted.has(id))));
+    drawFormats();
+
+    const start = el("button", { class: "btn main-action", type: "submit" }, "Create dossier");
+    const progress = el("div", { role: "status" });
+    page.append(el("form", {
+      class: "page",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        const chosen = boxes.filter((b) => b.input.checked).map((b) => b.source.id);
+        if (!chosen.length) {
+          progress.replaceChildren(el("span", { class: "error" }, "Choose at least one source."));
+          return;
+        }
+        start.disabled = true;
+        progress.replaceChildren("Collecting. This can take a few minutes, and you can leave this page.");
+        try {
+          const { job_id } = await api("/dossier", "POST", { actor: actor.value.trim(), sources: chosen, formats: [...wanted] });
+          const done = await follow(job_id);
+          progress.replaceChildren(el("span", { class: "good" }, `Done: ${done.files.length} files about ${done.actor}. `),
+            el("a", { href: "/dossiers" }, "Open the dossier"));
+          if (!current()) note(`The dossier on ${done.actor} is ready.`);
+        } catch (e) {
+          progress.replaceChildren(el("span", { class: "error" }, e.message));
+          if (!current()) note("The dossier failed. " + e.message);
+        } finally {
+          start.disabled = false;
+        }
+      },
+    },
+    el("label", { class: "field", style: "max-width:560px" }, "Threat actor", actor),
+    group("Collect from", "collector"),
+    group("Add detail from", "enrichment"),
+    el("div", { class: "row" }, button("Use the usual sources", pick((s) => s.enabled)), button("Select all", pick(() => true)), button("Clear", pick(() => false))),
+    el("fieldset", null, el("legend", { style: "margin-bottom:10px" }, "Save as"), el("div", { class: "row" }, formatButtons.map(([, b]) => b))),
+    el("div", { class: "row" }, start, progress)));
+    actor.focus();
+  }
+
+  // Resolves when the run ends. The server sends "complete" or "error" once.
+  function follow(job) {
+    return new Promise((resolve, reject) => {
+      const events = new EventSource(withToken("/dossier/" + part(job) + "/progress"));
+      events.addEventListener("complete", (event) => {
+        events.close();
+        const done = JSON.parse(event.data);
+        resolve({ actor: done.actor, files: done.files || [] });
+      });
+      // Also fires, without data, when the connection drops.
+      events.addEventListener("error", (event) => {
+        events.close();
+        reject(new Error(event.data ? JSON.parse(event.data).message : "The connection dropped. The run may still finish, so check Dossiers."));
+      });
+    });
+  }
+
+  /* ── Connectors ─────────────────────────────────────────────────────── */
+  const PLACES = { keychain: "Key in the keychain", file: "Key in the .env file", environment: "Key set by the environment" };
+
+  async function showConnectors(page, _, current) {
+    const where = el("div", { class: "mute" });
+    page.append(heading("Connectors", "Where THEORY gets its information. Each key goes only to its own service."));
+    let sources, saved, keychain;
+    try {
+      [{ sources }, { keys: saved, keychain }] = await Promise.all([api("/sources"), api("/settings")]);
+    } catch (e) {
+      return page.append(failed("The connectors could not be loaded.", e));
+    }
+    if (!current()) return;
+    const byName = new Map(saved.map((k) => [k.name, k]));
+    const users = (name) => sources.filter((s) => s.keys.includes(name)).map((s) => s.name);
+    const again = () => { if (current()) show(); };
+
+    const change = (names) => ask({
+      title: names.length === 1 && byName.has(names[0]) ? "Replace the key" : "Add a key",
+      text: names.length === 1 ? `${names[0]} is used by ${users(names[0]).join(", ") || "THEORY"}.` : null,
+      fields: [
+        ...(names.length === 1 ? [] : [{ name: "name", label: "Key", options: names.map((n) => [n, n]) }]),
+        { name: "value", label: "Value", type: "password", hint: keychain ? `Stored in your ${keychain}. It is never shown again.` : "No keychain was found, so this is stored in the .env file." },
+      ],
+      action: "Save",
+      act: async ({ name = names[0], value }) => {
+        await api("/settings/" + part(name), "PUT", { value });
+        note("Saved " + name + ".");
+        again();
+      },
+    });
+    const remove = (name) => ask({
+      title: "Remove " + name + "?",
+      text: `${users(name).join(", ") || "THEORY"} will stop using it. You need the key itself to add it back.`,
+      action: "Remove",
+      act: async () => {
+        await api("/settings/" + part(name), "DELETE");
+        note("Removed " + name + ".");
+        again();
+      },
+    });
+    // A key set in the environment wins over anything saved here, so it can only be changed there.
+    const actions = (have, names) => el("td", { class: "actions" }, el("div", { class: "row" },
+      have && have.stored === "environment" ? null : [
+        names.length ? button(have ? "Replace" : "Add key", () => change(have ? [have.name] : names)) : null,
+        have ? button("Remove", () => remove(have.name)) : null,
+      ]));
+
+    page.append(table([["Source", "22%"], ["What THEORY gets", "36%"], ["Key", "20%"], ["Change", "22%"]], sources.map((s) => {
+      const have = s.keys.map((name) => byName.get(name)).find(Boolean);
+      const state = have ? PLACES[have.stored]
+        : s.id === "vendor" ? "Needs an AI key, or Ollama"
+          : s.key_required ? "Needs a key" : s.keys.length ? "Works without one" : "None needed";
+      // Whether a key is needed has its own column.
+      return [s.name, capital(s.description.replace(/ \((free|requires)[^)]*\)$/, "").replace(/^[^—]{1,24} — /, "")), state, actions(have, s.keys)];
+    })));
+
+    const others = saved.filter((k) => !users(k.name).length);
+    if (others.length) {
+      page.append(el("h2", null, "Other saved values"),
+        table([["Name", "40%"], ["Value", "20%"], ["Kept", "18%"], ["Change", "22%"]],
+          others.map((k) => [k.name, k.masked, PLACES[k.stored].replace("Key ", "").replace(/^./, (c) => c.toUpperCase()), actions(k, [k.name])])));
     }
   }
 
-  function roleOptions(select, roles, chosen) {
-    roles.forEach(function (role) {
-      var option = document.createElement("option");
-      option.value = option.textContent = role;
-      option.selected = role === chosen;
-      select.appendChild(option);
-    });
+  /* ── Settings ───────────────────────────────────────────────────────── */
+  const TABS = {
+    members: { label: "Members and roles", allowed: () => may("manage"), show: showMembers },
+    appearance: { label: "Appearance", allowed: () => true, show: showAppearance },
+    password: { label: "Password", allowed: () => signIn, show: showPassword },
+    audit: { label: "Audit log", allowed: () => signIn && may("manage"), show: showAudit },
+  };
+
+  async function showSettings(page, [wanted], current) {
+    const open = Object.keys(TABS).filter((name) => TABS[name].allowed());
+    const chosen = open.includes(wanted) ? wanted : open[0];
+    page.append(heading("Settings"),
+      el("nav", { class: "tabs", "aria-label": "Settings" }, open.map((name) =>
+        el("a", { href: "/settings/" + name, "aria-current": name === chosen ? "page" : null }, TABS[name].label))));
+    await TABS[chosen].show(page, current);
   }
 
-  async function loadTeam() {
-    var team, log;
-    try {
-      team = await api("/users");
-      log = await api("/audit");
-    } catch (e) {
-      toast(e.message, "err");
+  const CAN = [
+    ["Read dossiers", "read"], ["Create dossiers", "run"], ["Add connectors and keys", "manage"],
+    ["Manage people", "manage"], ["Read the audit log", "manage"],
+  ];
+
+  async function showMembers(page, current) {
+    if (!signIn) {
+      page.append(el("div", { class: "stack" }, el("h2", null, "Members"),
+        el("p", { class: "mute" }, "Sign-in is off, so anyone with the link from theory serve has full access. To turn it on, add yourself in a terminal, with your own name in place of priya:"),
+        el("p", null, el("code", null, "theory users add priya --role admin"))));
       return;
     }
-    var people = document.getElementById("s-people");
-    var audit = document.getElementById("s-audit");
-    if (!people || !audit) return;         // the page changed meanwhile
-    var newRole = document.getElementById("s-person-role");
-    if (!newRole.options.length) roleOptions(newRole, team.roles, "viewer");
-
-    people.innerHTML = "";
-    team.users.forEach(function (user) {
-      var path = "/users/" + encodeURIComponent(user.name);
-      var row = document.createElement("div");
-      row.className = "people-row";
-      var name = document.createElement("span");
-      name.className = "grow";
-      name.textContent = user.name + (user.active ? "" : " (disabled)");
-      var role = document.createElement("select");
-      role.className = "inp";
-      role.setAttribute("aria-label", "Role for " + user.name);
-      roleOptions(role, team.roles, user.role);
-      role.addEventListener("change", function () {
-        changeTeam(user.name + " is now " + role.value, "PATCH", path, { role: role.value });
-      });
-      var toggle = document.createElement("button");
-      toggle.className = "btn btn-ghost btn-sm";
-      toggle.textContent = user.active ? "Disable" : "Enable";
-      toggle.addEventListener("click", function () {
-        changeTeam((user.active ? "Disabled " : "Enabled ") + user.name, "PATCH", path, { active: !user.active });
-      });
-      row.append(name, role, toggle);
-      people.appendChild(row);
-    });
-
-    audit.innerHTML = "";
-    log.entries.slice(0, 20).forEach(function (entry) {
-      var row = document.createElement("div");
-      row.className = "people-row";
-      row.textContent = new Date(entry.at * 1000).toLocaleString() + " · " + entry.actor + " · " +
-        entry.action + (entry.target ? " · " + entry.target : "");
-      audit.appendChild(row);
-    });
-  }
-
-  async function loadKeys() {
-    var container = document.getElementById("s-keys");
+    let users, roles;
     try {
-      var data = await api("/settings");
-      var keys = data.keys;
-      document.getElementById("s-where").textContent = data.keychain
-        ? "New keys are saved in your " + data.keychain + "."
-        : "No system keychain was found, so keys are saved in your local .env file.";
-      var places = { keychain: "Keychain", file: ".env file", environment: "Environment" };
-      if (!keys.length) {
-        container.innerHTML = '<div class="empty empty-sm">No keys configured. Add one below.</div>';
-        return;
-      }
-      container.innerHTML = "";
-      keys.forEach(function (k) {
-        var row = document.createElement("div");
-        row.className = "key-row";
-        row.innerHTML =
-          '<span class="key-name">' + esc(k.name) + '</span>' +
-          '<span class="key-val">' + esc(k.masked) + '</span>' +
-          '<span class="key-place">' + esc(places[k.stored]) + '</span>' +
-          '<div class="key-actions">' +
-            '<button class="btn btn-ghost btn-sm js-edit">Edit</button>' +
-            '<button class="btn btn-danger btn-sm js-del">Del</button>' +
-          '</div>';
-
-        row.querySelector(".js-edit").addEventListener("click", async function () {
-          var v = prompt("New value for " + k.name + ":");
-          if (v === null) return;
-          try {
-            await api("/settings/" + encodeURIComponent(k.name), {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ value: v }),
-            });
-            toast("Updated " + k.name);
-            await loadKeys();
-          } catch (e) {
-            toast("Error: " + e.message, "err");
-          }
-        });
-
-        row.querySelector(".js-del").addEventListener("click", async function () {
-          if (!confirm("Delete " + k.name + "?")) return;
-          try {
-            await api("/settings/" + encodeURIComponent(k.name), { method: "DELETE" });
-            toast("Deleted " + k.name);
-            await loadKeys();
-          } catch (e) {
-            toast("Error: " + e.message, "err");
-          }
-        });
-
-        container.appendChild(row);
-      });
+      ({ users, roles } = await api("/users"));
     } catch (e) {
-      container.innerHTML = '<div class="empty empty-sm">Could not load keys. ' + esc(e.message) + '</div>';
+      return page.append(failed("The members could not be loaded.", e));
     }
+    if (!current()) return;
+    const options = Object.keys(roles).map((role) => [role, capital(role)]);
+    const again = () => { if (current()) show(); };
+    const change = async (path, body, done) => {
+      try {
+        await api(path, "PATCH", body);
+        note(done);
+      } catch (e) {
+        note(e.message);
+      }
+      // Your own role may have changed too, and with it what you can open.
+      const session = await api("/session").catch(() => null);
+      if (session && session.user) enter(session.user, true);
+    };
+
+    const invite = () => ask({
+      title: "Add someone", action: "Add",
+      text: "Give them the name and first password yourself. They can change the password after signing in.",
+      fields: [
+        { name: "name", label: "Name", hint: "Letters, digits, dots, dashes and underscores." },
+        { name: "password", label: "First password", type: "password", autocomplete: "new-password", hint: "15 characters or more. A few random words work well." },
+        { name: "role", label: "Role", options, value: "viewer" },
+      ],
+      act: async (values) => {
+        const added = await api("/users", "POST", values);
+        note(`Added ${added.name}.`);
+        again();
+      },
+    });
+
+    page.append(el("div", { class: "stack" },
+      el("div", { class: "top" }, el("h2", null, "Members"), button("Add someone", invite, true)),
+      table([["Person", "24%"], ["Role", "17%"], ["Signs in with", "16%"], ["Last signed in", "19%"], ["Change", "24%"]], users.map((u) => {
+        const path = "/users/" + part(u.name);
+        const role = el("select", {
+          class: "inp", "aria-label": "Role for " + u.name,
+          onchange: () => change(path, { role: role.value }, `${u.name} is now ${role.value}.`),
+        }, options.map(([value, label]) => el("option", { value, selected: value === u.role }, label)));
+        const self = u.name === user.name;
+        const access = self ? el("button", { type: "button", class: "btn", disabled: true, "aria-describedby": "own" }, "Turn off") : u.active
+          ? button("Turn off", () => ask({
+            title: `Turn off access for ${u.name}?`, action: "Turn off",
+            text: "They are signed out everywhere at once. You can turn access back on later.",
+            act: async () => { await api(path, "PATCH", { active: false }); note(`Turned off access for ${u.name}.`); again(); },
+          }))
+          : button("Turn on", () => change(path, { active: true }, `Turned on access for ${u.name}.`));
+        const rename = button("Rename", () => ask({
+          title: `Rename ${u.name}`, action: "Rename",
+          text: "They sign in with the new name from now on. The password, role and history stay the same.",
+          fields: [{ name: "name", label: "New name", hint: "Letters, digits, dots, dashes and underscores." }],
+          act: async (values) => {
+            await api(path, "PATCH", values);
+            note(`Renamed ${u.name}.`);
+            const session = await api("/session");       // the menu shows your own name
+            if (session.user) enter(session.user, true);
+          },
+        }));
+        return [u.name + (self ? " (you)" : ""), el("td", { class: "actions" }, role), "Local account",
+          u.last_sign_in ? when(new Date(u.last_sign_in * 1000)) : "Never", el("td", { class: "actions" }, el("div", { class: "row" }, rename, access, self ? el("span", { class: "mute small", id: "own" }, "You can't turn off your own account.") : null))];
+      }))),
+    el("div", { class: "stack" }, el("h2", null, "What each role can do"),
+      table([["Action", "46%"], ...options.map(([, label]) => [label, 54 / options.length + "%"])],
+        CAN.map(([what, permission]) => [what, ...Object.values(roles).map((allowed) =>
+          allowed.includes(permission) ? el("b", null, "Yes") : el("span", { class: "mute" }, "No"))]))));
   }
 
-  /* ==============================================================
-     UTILS
-     ============================================================== */
-  function esc(s) {
-    if (s == null) return "";
-    var d = document.createElement("div");
-    d.textContent = String(s);
-    return d.innerHTML;
+  const THEMES = { dark: "Dark", light: "Light", contrast: "High contrast" };
+
+  function applyTheme(name) {
+    document.documentElement.dataset.theme = Object.hasOwn(THEMES, name || "") ? name : "dark";
   }
 
-  function formatBytes(n) {
-    if (n < 1024) return n + " B";
-    if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
-    return (n / 1048576).toFixed(1) + " MB";
+  function showAppearance(page) {
+    const cards = Object.entries(THEMES).map(([name, label]) => el("button", {
+      type: "button", class: "theme", "data-name": name,
+      onclick: () => {
+        applyTheme(name);
+        try { localStorage.setItem("theory-theme", name); } catch (_) { /* private window: lasts until reload */ }
+        mark();
+      },
+    }, el("span", { class: "preview", "data-theme": name, "aria-hidden": "true" }, el("i"), el("i"), el("i")), label));
+    const mark = () => cards.forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.name === document.documentElement.dataset.theme)));
+    mark();
+    page.append(el("div", { class: "stack" }, el("h2", null, "Appearance"),
+      el("p", { class: "mute" }, "Only changes what you see in this browser."), el("div", { class: "themes" }, cards)));
   }
 
-  /* ==============================================================
-     BOOT
-     ============================================================== */
-  api("/session").then(function (session) {
-    if (session.user) {
-      enter(session.user, session.sign_in);
-    } else if (session.sign_in) {
-      showLogin();
-    } else {
-      root.innerHTML = '<div class="empty">Open the full link printed by <code>theory serve</code>. ' +
-        'It carries the access token this page needs.</div>';
+  function showPassword(page) {
+    const field = (label, autocomplete, hint) => {
+      const input = el("input", { class: "inp", type: "password", autocomplete, required: true });
+      return [input, el("label", { class: "field" }, label, input, hint ? el("span", { class: "mute small" }, hint) : null)];
+    };
+    const [now, nowLabel] = field("Current password", "current-password");
+    const [next, nextLabel] = field("New password", "new-password", "15 characters or more. A few random words work well.");
+    const error = el("div", { class: "error", role: "alert" });
+    const form = el("form", {
+      class: "stack", style: "max-width:460px",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        error.textContent = "";
+        try {
+          await api("/password", "POST", { current: now.value, new: next.value });
+          form.reset();
+          note("Password changed. Your other devices are signed out.");
+        } catch (e) {
+          error.textContent = e.message;
+        }
+      },
+    }, el("h2", null, "Password"), nowLabel, nextLabel, error,
+    el("div", null, el("button", { class: "btn main-action", type: "submit" }, "Change password")));
+    page.append(form);
+  }
+
+  async function showAudit(page, current) {
+    let entries;
+    try {
+      ({ entries } = await api("/audit"));
+    } catch (e) {
+      return page.append(failed("The audit log could not be loaded.", e));
     }
-  }).catch(function (e) {
-    setConn(false);
-    root.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
-  });
+    if (!current()) return;
+    page.append(el("div", { class: "stack" }, el("h2", null, "Audit log"),
+      el("p", { class: "mute" }, "The latest 200 entries, newest first."),
+      table([["When", "22%"], ["Who", "20%"], ["What", "26%"], ["Details", "32%"]],
+        entries.map((e) => [when(new Date(e.at * 1000)), e.now ? `${e.actor} (now ${e.now})` : e.actor, capital(e.action), e.target]))));
+  }
+
+  /* ── Start ──────────────────────────────────────────────────────────── */
+  try { applyTheme(localStorage.getItem("theory-theme")); } catch (_) { applyTheme("dark"); }
+
+  api("/session").then((session) => {
+    if (session.user) enter(session.user, session.sign_in);
+    else if (session.sign_in) showLogin();
+    else root.replaceChildren(el("div", { class: "empty" }, "Open the full link printed by theory serve. It carries the access token this page needs."));
+  }).catch((e) => root.replaceChildren(el("div", { class: "empty" }, e.message)));
 })();
 </script>
 </body>

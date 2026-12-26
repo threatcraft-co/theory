@@ -314,6 +314,8 @@ def _load_sources() -> list[dict[str, Any]]:
             "kind":        spec.kind,
             "description": spec.description,
             "auth":        spec.auth,
+            "keys":        [name for name in re.findall(r"\w+", spec.key_env or "") if keys.is_secret(name)],
+            "key_required": spec.key_required,
             "cache":       spec.cache,
             "default":     spec.default,
             "enabled":     spec.default,

@@ -102,9 +102,29 @@ def test_admin_changes_people(people):
     assert admin.patch("/api/users/vic", json={"active": False}).status_code == 200
     assert viewer.get("/api/history").status_code == 401
     assert admin.patch("/api/users/ada", json={"active": False}).status_code == 400
-    for body in ({}, {"active": "no"}, {"role": "root"}, {"name": "x"}, {"role": "viewer", "active": True}, []):
+    for body in ({}, {"active": "no"}, {"role": "root"}, {"nickname": "x"}, {"role": "viewer", "active": True}, []):
         assert admin.patch("/api/users/vic", json=body).status_code == 400
     assert "password" not in admin.get("/api/users").text
+
+
+def test_nobody_can_turn_off_their_own_account(people):
+    people.set_role("ana", "admin", by="test")          # so ada is not the last admin
+    admin = browser("ada")
+    for name in ("ada", "ADA", "%20ada"):
+        answer = admin.patch(f"/api/users/{name}", json={"active": False})
+        assert answer.status_code == 400 and "your own account" in answer.json()["detail"]
+    assert admin.get("/api/session").json()["user"]["name"] == "ada"
+    assert browser("ana").patch("/api/users/ada", json={"active": False}).status_code == 200
+
+
+def test_an_admin_can_rename_anyone_and_stay_signed_in(people):
+    admin, analyst = browser("ada"), browser("ana")
+    assert analyst.patch("/api/users/ana", json={"name": "boss"}).status_code == 403
+    assert admin.patch("/api/users/ada", json={"name": "vic"}).status_code == 400
+    assert admin.patch("/api/users/ada", json={"name": "ada.l"}).status_code == 200
+    assert admin.get("/api/session").json()["user"]["name"] == "ada.l"
+    listed = {u["name"]: u["last_sign_in"] for u in admin.get("/api/users").json()["users"]}
+    assert listed["ada.l"] and listed["ana"] and listed["vic"] is None
 
 
 # ── Sessions ─────────────────────────────────────────────────────────────────
@@ -204,3 +224,33 @@ def test_every_brand_drawing_the_page_uses_is_served():
     used = set(re.findall(r'href="/static/brand\.svg#([a-z-]+)"', page))
     drawn = set(re.findall(r'<symbol id="([a-z-]+)"', (STATIC_DIR / "brand.svg").read_text()))
     assert used == drawn == {"theory", "sign-in", "tagline"}
+
+
+def test_every_font_the_page_uses_is_served_with_its_licence():
+    import re
+
+    from server.app import STATIC_DIR
+
+    fonts = re.findall(r'url\("/static/(fonts/[^"]+)"\)', (STATIC_DIR / "index.html").read_text())
+    assert len(fonts) == 2
+    for font in fonts:
+        assert (STATIC_DIR / font).is_file()
+        family = re.sub(r"(-medium)?\.woff2$", "", font)
+        assert (STATIC_DIR / f"{family}-LICENSE.txt").is_file()
+
+
+def test_the_page_never_builds_html_from_text():
+    """Names and descriptions come from feeds. They must only go in as text."""
+    from server.app import STATIC_DIR
+
+    page = (STATIC_DIR / "index.html").read_text()
+    for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
+        assert unsafe not in page
+
+
+def test_sources_name_the_keys_they_use():
+    sources = {s["id"]: s for s in app_module._load_sources()}
+    assert sources["mitre"]["keys"] == []
+    assert (sources["otx"]["keys"], sources["otx"]["key_required"]) == (["OTX_API_KEY"], True)
+    assert sources["sigma"]["keys"] == ["GITHUB_TOKEN"]
+    assert sources["vendor"]["keys"] == ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"]

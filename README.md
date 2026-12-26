@@ -397,7 +397,7 @@ Accounts, sessions and the activity log are in `output/theory.db`. THEORY still 
 
 ### Where API keys are kept
 
-`theory keys set NAME` saves a key in the macOS Keychain, the Windows Credential Manager, or the desktop keyring on Linux. The web UI's Settings page saves keys there too.
+`theory keys set NAME` saves a key in the macOS Keychain, the Windows Credential Manager, or the desktop keyring on Linux. The web UI's Connectors page saves keys there too.
 
 ```bash
 theory keys                    # where each key is kept (never shows the key)

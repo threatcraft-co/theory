@@ -71,7 +71,15 @@ CREATE TABLE audit (
     target TEXT NOT NULL DEFAULT ''
 );
 """
-_VERSION = 1
+# Names an account used before. The audit log keeps the name each thing was
+# done under, so nobody else may ever take one, or the log would mislead.
+_OLD_NAMES = """
+CREATE TABLE old_names (
+    name    TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+)
+"""
+_VERSION = 2
 
 # One password check at a time: each needs 128 MB, so a burst of sign-in
 # attempts must queue instead of exhausting memory.
@@ -119,6 +127,8 @@ class Accounts:
             if version == 0:
                 for statement in _SCHEMA.split(";"):
                     db.execute(statement)
+            if version < 2:
+                db.execute(_OLD_NAMES)
                 db.execute(f"PRAGMA user_version = {_VERSION}")
             elif version > _VERSION:
                 raise AccountError(f"{self.path} was made by a newer version of THEORY.")
@@ -146,6 +156,16 @@ class Accounts:
         with self._open() as db:
             return [_user(row) for row in db.execute("SELECT * FROM users ORDER BY name")]
 
+    def last_sign_ins(self) -> dict[str, float]:
+        """When each person last signed in, by current name. Read from the audit log."""
+        if not self.path.exists():
+            return {}
+        with self._open() as db:
+            return dict(db.execute(
+                "SELECT COALESCE(users.name, actor), MAX(at) FROM audit "
+                "LEFT JOIN old_names ON old_names.name = actor LEFT JOIN users ON users.id = user_id "
+                "WHERE action = 'signed in' GROUP BY 1").fetchall())
+
     def add(self, name: str, role: str, password: str, *, by: str) -> User:
         name = _clean_name(name)
         _check_role(role)
@@ -155,6 +175,7 @@ class Accounts:
             first = db.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None
             if first and role != "admin":
                 raise AccountError("The first account must be an admin, or nobody could manage the rest.")
+            _check_unused(db, name)
             try:
                 db.execute(
                     "INSERT INTO users (name, role, password, created_at) VALUES (?, ?, ?, ?)",
@@ -164,6 +185,23 @@ class Accounts:
                 raise AccountError(f"There is already an account called {name}.") from None
             _record(db, by, "account added", f"{name} ({role})")
             return _find(db, name)
+
+    def rename(self, name: str, new: str, *, by: str) -> User:
+        """Change a name. The person stays signed in, and keeps role and password."""
+        new = _clean_name(new)
+        with self._open() as db:
+            user = _find(db, name)
+            if new == user.name:
+                raise AccountError(f"The name is already {new}.")
+            _check_unused(db, new, but_by=user)
+            try:
+                db.execute("UPDATE users SET name = ? WHERE id = ?", (new, user.id))
+            except sqlite3.IntegrityError:
+                raise AccountError(f"There is already an account called {new}.") from None
+            db.execute("DELETE FROM old_names WHERE name = ?", (new,))      # changing back
+            db.execute("INSERT INTO old_names VALUES (?, ?)", (user.name, user.id))
+            _record(db, by, "account renamed", f"{user.name} to {new}")
+            return _find(db, new)
 
     def set_role(self, name: str, role: str, *, by: str) -> None:
         _check_role(role)
@@ -248,10 +286,14 @@ class Accounts:
             _record(db, actor, action, target)
 
     def audit(self, limit: int = 200) -> list[dict]:
+        """Newest first. `now` is the current name of someone renamed since, or None."""
         if not self.path.exists():
             return []
         with self._open() as db:
-            rows = db.execute("SELECT at, actor, action, target FROM audit ORDER BY id DESC LIMIT ?", (limit,))
+            rows = db.execute(
+                "SELECT at, actor, action, target, users.name AS now FROM audit "
+                "LEFT JOIN old_names ON old_names.name = actor LEFT JOIN users ON users.id = user_id "
+                "ORDER BY audit.id DESC LIMIT ?", (limit,))
             return [dict(row) for row in rows]
 
 
@@ -264,6 +306,12 @@ def _find(db: sqlite3.Connection, name: str) -> User:
     if row is None:
         raise AccountError(f"There is no account called {name}.")
     return _user(row)
+
+
+def _check_unused(db: sqlite3.Connection, name: str, but_by: User | None = None) -> None:
+    row = db.execute("SELECT user_id FROM old_names WHERE name = ?", (name,)).fetchone()
+    if row and (but_by is None or row["user_id"] != but_by.id):
+        raise AccountError(f"{name} was someone else's name before, and the audit log still uses it. Choose another.")
 
 
 def _keep_an_admin(db: sqlite3.Connection, user: User) -> None:

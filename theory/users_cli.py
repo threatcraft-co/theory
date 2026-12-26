@@ -2,10 +2,11 @@
 theory.users_cli
 ----------------
     theory users                     who can sign in
-    theory users add NAME --role analyst
-    theory users role NAME admin
-    theory users password NAME
-    theory users disable NAME        and `enable`
+    theory users add priya --role analyst
+    theory users rename priya priya.nair
+    theory users role priya admin
+    theory users password priya
+    theory users disable priya       and `enable`
 
 The first account must be an admin, and adding it turns sign-in on.
 """
@@ -26,8 +27,11 @@ def main(argv: list[str]) -> int:
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("list", help="show every account")
     adding = commands.add_parser("add", help="add an account; you are asked for its password")
-    adding.add_argument("name")
+    adding.add_argument("name", help="the name they will sign in with, for example: priya")
     adding.add_argument("--role", choices=list(ROLES), default="viewer", help="default: viewer")
+    renaming = commands.add_parser("rename", help="change the name someone signs in with")
+    renaming.add_argument("name", help="the name now")
+    renaming.add_argument("new_name", help="the new name")
     role = commands.add_parser("role", help="change what someone may do")
     role.add_argument("name")
     role.add_argument("role", choices=list(ROLES))
@@ -47,6 +51,9 @@ def main(argv: list[str]) -> int:
             print(f"Added {user.name} as {user.role}.")
             if first:
                 print("Sign-in is now on. The link printed by `theory serve` no longer gives access by itself.")
+        elif args.command == "rename":
+            user = accounts.rename(args.name, args.new_name, by=_BY)
+            print(f"{args.name} now signs in as {user.name}. The password is the same.")
         elif args.command == "role":
             accounts.set_role(args.name, args.role, by=_BY)
             print(f"{args.name} is now {args.role}.")
@@ -67,7 +74,8 @@ def main(argv: list[str]) -> int:
 def _list(accounts: Accounts) -> None:
     users = accounts.users()
     if not users:
-        print("\nNo accounts, so sign-in is off. Turn it on with: theory users add NAME --role admin\n")
+        print("\nNo accounts, so sign-in is off. To turn it on, add yourself, with your own name in place of priya:"
+              "\n\n  theory users add priya --role admin\n")
         return
     width = max(len(u.name) for u in users)
     print()

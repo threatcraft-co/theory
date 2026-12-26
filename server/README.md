@@ -79,7 +79,7 @@ theory serve --no-open           # skip browser auto-open
 - `app.py` is a FastAPI server with routes for `/api/sources`, `/api/dossier`, `/api/history`, `/api/settings`, and a catch-all for the SPA.
 - `pipeline.py` wraps `theory._cli.run()` with progress callbacks and SSE events. It maps web UI source IDs and format names to the CLI's expected values.
 - `cli_serve.py` is the argparse command that starts uvicorn.
-- `static/index.html` is a self-contained SPA (one file, no build step) with 4 pages: Query, History, Settings, CVE.
+- `static/index.html` is a self-contained SPA (one file, no build step) with a side menu: Dossiers, Connectors and Settings. Every page has its own address.
 
 **Progress via SSE.** While the pipeline runs in a background thread, it pushes progress events to the frontend via Server-Sent Events. The pipeline is treated as a single step since it's one monolithic function, but real-time updates let the user see it's working.
 
@@ -100,7 +100,7 @@ cd /path/to/theory-repo
 pip install -e .
 ```
 
-**Dossier doesn't show up in History**
+**A dossier doesn't show up under Dossiers**
 
 The UI looks in `output/dossiers/` for output. Make sure that directory exists and that `run()` is actually saving files (it does by default).
 
@@ -112,4 +112,4 @@ Try the same actor on the CLI to confirm it's supported:
 theory --actor APT28 --list-sources
 ```
 
-If the CLI finds data, the web UI should too (they call the same function). If not, check your API keys with `theory keys` and enable the web UI's Settings page to verify they're set.
+If the CLI finds data, the web UI should too (they call the same function). If not, check your API keys with `theory keys` and look at the web UI's Connectors page to see which are set.
