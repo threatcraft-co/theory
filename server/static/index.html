@@ -27,11 +27,17 @@ input { font: inherit; }
    Typography: monospace-forward. Headers and data use the mono stack;
    body text uses system sans for readability at smaller sizes.
    ================================================================ */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/static/fonts/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
 :root {
   /* type */
   --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono",
           "Consolas", "Liberation Mono", monospace;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+  --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
           "Helvetica Neue", sans-serif;
 
   /* type scale — minor third (1.2) */
@@ -782,27 +788,34 @@ code, .mono {
    so it follows the theme. */
 body.signed-out .hdr, body.signed-out .ftr { display: none; }
 body.signed-out .main { max-width: none; padding: 0; }
-/* The page is exactly as tall as the window. The art fills what it is given:
-   left to its own proportions it grew taller than wide windows and pushed the
-   form off the bottom. Auto margins centre the form and still let it scroll. */
-.login { display: grid; grid-template-columns: minmax(360px, 480px) 1fr; height: 100vh; height: 100dvh; background: var(--login-ground); }
-.login-form { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-8); min-height: 0; overflow-y: auto; }
-.login-form > * { flex-shrink: 0; }
-.login-logo { --ring: 1.5px; width: 240px; aspect-ratio: 2123 / 403; margin: auto 0 var(--sp-6); fill: currentColor; color: var(--text-0); }
-.login h1 { color: var(--text-0); line-height: 0; }
-.login h1 svg { width: 210px; aspect-ratio: 4559 / 780; fill: currentColor; }
-.login-maker { width: 112px; aspect-ratio: 802 / 82; margin-top: auto; fill: currentColor; color: var(--text-1); }
-.login .btn { margin-bottom: var(--sp-4); }
-.login p { color: var(--text-1); line-height: 1.5; }
-.login label { display: grid; gap: var(--sp-2); color: var(--text-1); }
-.login .inp { width: 100%; padding: 12px; background: var(--login-field); }
-.login .btn { justify-content: center; padding: 12px; background: var(--gold); color: #242339; font-weight: 600; }
+/* Sign-in, from the interface mock-up. Everything in the art panel is positioned
+   absolutely, so the art can never make the page taller than the form does. */
+.login { display: flex; flex-wrap: wrap; min-height: 100vh; min-height: 100dvh; background: var(--login-ground); color: var(--login-ink); font-size: 16px; line-height: 1.5; }
+.login-form { flex: 1 1 400px; max-width: 100%; padding: 40px clamp(24px, 5vw, 72px); display: flex; flex-direction: column; justify-content: space-between; gap: 40px; }
+.login svg { display: block; fill: currentColor; }
+.login-logo { --ring: 2.5px; --ring-color: var(--login-accent); width: 156px; aspect-ratio: 2123 / 403; }
+.login-body { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 380px; }
+.login h1 { font-size: 36px; line-height: 0; margin-bottom: 6px; }
+.login h1 svg { width: 2.996em; height: 1.05em; }
+.login p { color: var(--login-mute); }
+.login-fields { display: flex; flex-direction: column; gap: 16px; }
+.login label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+.login .inp { height: 48px; width: 100%; padding: 0 14px; border: 1px solid var(--login-line); border-radius: 8px; background: var(--login-field); color: var(--login-ink); font: 400 16px var(--sans); }
+.login .btn { height: 48px; justify-content: center; border: 0; border-radius: 8px; background: var(--login-accent); color: var(--login-on); font: 600 16px var(--sans); }
 .login .btn:hover { filter: brightness(1.06); }
-.login-error { color: var(--err); min-height: 1.5em; }
-.login-art { width: 100%; height: 100%; min-height: 0; display: block; }
-@media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } }
-[data-theme="dark"]  { --login-ground: #242339; --login-field: #1c1b2e; --gold: #f0dfa8; }
-[data-theme="light"] { --login-ground: #ffffff; --login-field: #f0f2f8; --gold: #ead68f; }
+.login .inp:focus-visible, .login .btn:focus-visible { outline: 3px solid var(--login-focus); outline-offset: 2px; }
+.login-error { color: var(--login-error); }
+.login-error:empty { display: none; }
+.login-help { font-size: 14px; }
+.login-art { flex: 1.5 1 480px; min-height: 420px; position: relative; overflow: hidden; color: #fff;
+  background: radial-gradient(60% 46% at 88% 6%, #8fa2e8 0%, rgba(143,162,232,0) 100%), radial-gradient(70% 60% at 8% 100%, #1e2560 0%, rgba(30,37,96,0) 100%), #31438f; }
+.login-art > * { position: absolute; }
+.login-glow { width: 120%; height: 34%; left: -6%; top: 30%; transform: rotate(-42deg); border-radius: 50%; background: #f0dfa8; filter: blur(70px); opacity: .85; }
+.login-shade { width: 80%; height: 24%; left: 34%; top: 62%; transform: rotate(-42deg); border-radius: 50%; background: #27306f; filter: blur(60px); }
+.login .login-lines { width: 106%; aspect-ratio: 1; left: 12%; bottom: 200px; opacity: .8; fill: none; stroke: #fffaf0; stroke-width: 1.3; }
+.login-tagline { left: clamp(24px, 4vw, 56px); bottom: clamp(28px, 5vw, 56px); font-size: clamp(34px, 4vw, 54px); width: 7.123em; height: 2.11em; }
+[data-theme="dark"]  { --login-ground: #211f35; --login-ink: #f5f3fb; --login-mute: #c3c0da; --login-field: #2b2a44; --login-line: #6a688f; --login-accent: #f0dfa8; --login-on: #221f12; --login-focus: #a9b8ff; --login-error: #ffa3a3; }
+[data-theme="light"] { --login-ground: #ffffff; --login-ink: #1f1d33; --login-mute: #575470; --login-field: #f4f3fa; --login-line: #77749a; --login-accent: #31438f; --login-on: #ffffff; --login-focus: #31438f; --login-error: #b3261e; }
 .who { color: var(--text-1); font-size: var(--text-sm); }
 .people-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
 .people-row .grow { flex: 1 1 160px; }
@@ -918,26 +931,31 @@ select.inp { width: auto; flex: 0 0 auto; }
   <div class="login">
     <form class="login-form" id="l-form">
       <svg class="login-logo" role="img" aria-label="THEORY"><use href="/static/brand.svg#theory"/></svg>
-      <h1><svg role="img" aria-label="Welcome."><use href="/static/brand.svg#welcome"/></svg></h1>
-      <p>Sign in to see which threats you can detect, and which you can&rsquo;t.</p>
-      <label>Name
-        <input class="inp" id="l-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-      </label>
-      <label>Password
-        <input class="inp" id="l-password" type="password" autocomplete="current-password" required>
-      </label>
-      <div class="login-error" id="l-error" role="alert"></div>
-      <button class="btn" type="submit" id="l-go">Sign in</button>
-      <svg class="login-maker" role="img" aria-label="Threatcraft"><use href="/static/brand.svg#threatcraft"/></svg>
+      <div class="login-body">
+        <div>
+          <h1><svg role="img" aria-label="Sign in"><use href="/static/brand.svg#sign-in"/></svg></h1>
+          <p>Your workspace runs on this machine.</p>
+        </div>
+        <!-- Single sign-on and GitHub buttons go here once they work, above "or use a local account". -->
+        <div class="login-fields">
+          <label>Name
+            <input class="inp" id="l-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </label>
+          <label>Password
+            <input class="inp" id="l-password" type="password" autocomplete="current-password" required>
+          </label>
+          <div class="login-error" id="l-error" role="alert"></div>
+          <button class="btn" type="submit" id="l-go">Sign in</button>
+        </div>
+      </div>
+      <p class="login-help">Trouble signing in? Ask your workspace administrator.</p>
     </form>
-    <svg class="login-art" id="l-art" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="l-sky" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#31438f"/><stop offset="1" stop-color="#1c1b2e"/>
-        </linearGradient>
-      </defs>
-      <rect width="800" height="900" fill="url(#l-sky)"/>
-    </svg>
+    <div class="login-art">
+      <div class="login-glow"></div>
+      <div class="login-shade"></div>
+      <svg class="login-lines" id="l-lines" viewBox="0 0 820 820" aria-hidden="true"></svg>
+      <svg class="login-tagline" role="img" aria-label="Know what you can&rsquo;t see yet."><use href="/static/brand.svg#tagline"/></svg>
+    </div>
   </div>
 </template>
 
@@ -1195,7 +1213,7 @@ select.inp { width: auto; flex: 0 0 auto; }
     document.body.classList.add("signed-out");
     root.innerHTML = "";
     root.appendChild(document.getElementById("t-login").content.cloneNode(true));
-    drawLoginArt(document.getElementById("l-art"));
+    drawRing(document.getElementById("l-lines"), 24);
 
     var error = document.getElementById("l-error");
     var button = document.getElementById("l-go");
@@ -1220,21 +1238,16 @@ select.inp { width: auto; flex: 0 0 auto; }
     });
   }
 
-  // Flowing contour lines, a few of them gold.
-  function drawLoginArt(svg) {
-    for (var i = 0; i < 34; i++) {
-      var y = -60 + i * 30, d = "M-20 " + y;
-      for (var x = 0; x <= 840; x += 8) {
-        var lift = 150 * Math.sin(x / 210 + i / 9) * Math.exp(-Math.pow((y - 430) / 420, 2));
-        d += " L" + x + " " + (y + lift + 36 * Math.sin(x / 95 - i / 5)).toFixed(1);
-      }
-      var line = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      line.setAttribute("d", d);
-      line.setAttribute("fill", "none");
-      line.setAttribute("stroke-linejoin", "round");
-      line.setAttribute("stroke", i % 6 === 2 ? "#f0dfa8" : "#8fa3ea");
-      line.setAttribute("stroke-width", i % 6 === 2 ? "2" : "1.2");
-      line.setAttribute("opacity", i % 6 === 2 ? "0.85" : "0.4");
+  // The Threatcraft line mark: a circle that narrows and turns into an ellipse.
+  function drawRing(svg, count) {
+    for (var i = 0; i < count; i++) {
+      var part = i / (count - 1);
+      var line = document.createElementNS("http://www.w3.org/2000/svg", "ellipse");
+      line.setAttribute("cx", 410);
+      line.setAttribute("cy", 410);
+      line.setAttribute("rx", 400);
+      line.setAttribute("ry", 400 - 264 * part);
+      line.setAttribute("transform", "rotate(" + (-27 - 18 * part) + " 410 410)");
       svg.appendChild(line);
     }
   }

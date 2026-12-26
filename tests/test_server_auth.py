@@ -201,6 +201,6 @@ def test_every_brand_drawing_the_page_uses_is_served():
     from server.app import STATIC_DIR
 
     page = (STATIC_DIR / "index.html").read_text()
-    used = set(re.findall(r'href="/static/brand\.svg#([a-z]+)"', page))
-    drawn = set(re.findall(r'<symbol id="([a-z]+)"', (STATIC_DIR / "brand.svg").read_text()))
-    assert used == drawn == {"theory", "threatcraft", "welcome"}
+    used = set(re.findall(r'href="/static/brand\.svg#([a-z-]+)"', page))
+    drawn = set(re.findall(r'<symbol id="([a-z-]+)"', (STATIC_DIR / "brand.svg").read_text()))
+    assert used == drawn == {"theory", "sign-in", "tagline"}

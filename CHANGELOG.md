@@ -42,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The web UI shows the THEORY logo on the sign-in page and in the header, instead of plain text.
+- The sign-in page has a new design with the THEORY logo, which is now in the header too.
 - Reports no longer call a technique covered because a public rule exists. The dossier meter now
   reads "Public rules available", and the `--detection-path` report says it compares tags only.
 - Three vendor feeds that were configured as `http://` now use `https://`.

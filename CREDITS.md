@@ -62,6 +62,13 @@ Community-maintained collection of historical APT campaign reports. Used as an o
 
 ---
 
+## Font
+
+**[Instrument Sans](https://github.com/Instrument/instrument-sans)**
+The web UI's text font, by the Instrument Sans Project Authors. Shipped unchanged under the [SIL Open Font License 1.1](server/static/fonts/instrument-sans-LICENSE.txt).
+
+---
+
 ## Vendor Intelligence Feeds
 
 THEORY's vendor intelligence feature aggregates 50 publicly available RSS and sitemap feeds from security research blogs including Mandiant, Google TAG, Unit 42 (Palo Alto Networks), Microsoft MSTIC, CrowdStrike, Cisco Talos, Recorded Future, Kaspersky GReAT (Securelist), Check Point Research, SentinelOne Labs, Elastic Security Labs, Proofpoint, Wiz, Datadog Security Labs, Sophos, The DFIR Report, Red Canary, Krebs on Security, Bleeping Computer, and others.
