@@ -10,6 +10,8 @@ tmp_path graph/personal file, never the real output/graph.json or
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 import collectors.intelligence_agent as agent
@@ -35,6 +37,11 @@ class StubProvider:
         if not self._responses:
             raise AssertionError("StubProvider ran out of scripted responses")
         return self._responses.pop(0)
+
+
+def final(text: str, *quotes: str) -> str:
+    """A final answer in the agreed format."""
+    return json.dumps({"claims": [{"text": text, "quotes": list(quotes)}]})
 
 
 class UnavailableProvider:
@@ -77,11 +84,16 @@ class TestAskNoProvider:
 
 class TestAskDirectAnswer:
 
-    def test_no_tool_call_returns_reply_immediately(self):
-        stub = StubProvider(["This is not in THEORY's data."])
-        result = agent.ask("something unrelated", provider=stub)
-        assert result == "This is not in THEORY's data."
-        assert len(stub.calls) == 1
+    def test_answer_without_a_lookup_is_not_shown(self):
+        """Nothing was looked up, so there is nothing it could rest on."""
+        stub = StubProvider([final("APT28 is run by the GRU.", "APT28 is run by the GRU")])
+        assert agent.ask("who runs APT28?", provider=stub) == agent.NOTHING_CHECKED
+
+    def test_plain_prose_is_asked_for_again_once(self):
+        stub = StubProvider(["APT28 is dangerous.", "APT28 is very dangerous."])
+        assert agent.ask("tell me about APT28", provider=stub) == agent.NOTHING_CHECKED
+        assert len(stub.calls) == 2
+        assert "agreed format" in stub.calls[1][1]
 
 
 class TestAskToolCalling:
@@ -89,88 +101,71 @@ class TestAskToolCalling:
     def test_single_tool_call_then_final_answer(self):
         stub = StubProvider([
             "TOOL: query_ioc 1.1.1.1",
-            "1.1.1.1 is linked to APT28 (source: otx).",
+            final("1.1.1.1 is linked to APT28.", "1.1.1.1", "APT28"),
         ])
         result = agent.ask("what do we know about 1.1.1.1?", provider=stub)
-        assert result == "1.1.1.1 is linked to APT28 (source: otx)."
+        assert result.startswith("1.1.1.1 is linked to APT28.")
+        assert "From THEORY's records:" in result
         assert len(stub.calls) == 2
         # The second call's transcript must contain the tool's JSON result
         assert "found" in stub.calls[1][1]
         assert "APT28" in stub.calls[1][1]
 
-    def test_query_technique_tool(self):
-        stub = StubProvider([
-            "TOOL: query_technique T1566",
-            "APT28 uses T1566 (Phishing).",
-        ])
-        result = agent.ask("who uses T1566?", provider=stub)
-        assert result == "APT28 uses T1566 (Phishing)."
+    @pytest.mark.parametrize("call, answer, quotes", [
+        ("TOOL: query_technique T1566", "APT28 uses T1566.", ("APT28", "T1566")),
+        ("TOOL: query_cve CVE-2023-23397", "APT28 is linked to CVE-2023-23397.",
+         ("APT28", "CVE-2023-23397")),
+        ("TOOL: query_actor APT28", "APT28 is linked to 1.1.1.1.", ("APT28", "1.1.1.1")),
+    ])
+    def test_each_lookup_can_support_an_answer(self, call, answer, quotes):
+        stub = StubProvider([call, final(answer, *quotes)])
+        assert agent.ask("question", provider=stub).startswith(answer)
 
-    def test_query_cve_tool(self):
+    def test_not_found_can_be_said(self):
         stub = StubProvider([
-            "TOOL: query_cve CVE-2023-23397",
-            "APT28 is attributed to CVE-2023-23397 (KEV-confirmed).",
+            "TOOL: query_ioc 9.9.9.9",
+            final("THEORY has no record of 9.9.9.9.", '"found": false', "9.9.9.9"),
         ])
-        result = agent.ask("who is linked to CVE-2023-23397?", provider=stub)
-        assert result == "APT28 is attributed to CVE-2023-23397 (KEV-confirmed)."
-        assert "APT28" in stub.calls[1][1]
+        assert agent.ask("9.9.9.9?", provider=stub).startswith("THEORY has no record of 9.9.9.9.")
 
-    def test_query_actor_tool(self):
+    def test_made_up_part_is_removed_and_counted(self):
         stub = StubProvider([
-            "TOOL: query_actor APT28",
-            "APT28 has one linked IOC and one linked technique.",
+            "TOOL: query_ioc 1.1.1.1",
+            json.dumps({"claims": [
+                {"text": "1.1.1.1 is linked to APT28.", "quotes": ["1.1.1.1", "APT28"]},
+                {"text": "1.1.1.1 is linked to APT41.", "quotes": ["1.1.1.1", "APT41"]},
+            ]}),
         ])
-        result = agent.ask("summarize APT28", provider=stub)
-        assert result == "APT28 has one linked IOC and one linked technique."
-
-    def test_query_personal_tool_not_set_up(self, tmp_path, monkeypatch):
-        import collectors.personal_intel as pi
-        monkeypatch.setattr(pi, "REDIRECT_PATH", tmp_path / "config" / "local_sources.yaml")
-        stub = StubProvider([
-            "TOOL: query_personal APT28",
-            "You have no personal notes on APT28 yet.",
-        ])
-        result = agent.ask("what are my own notes on APT28?", provider=stub)
-        assert result == "You have no personal notes on APT28 yet."
+        result = agent.ask("1.1.1.1?", provider=stub)
+        assert "APT41" not in result
+        assert "1 AI statement was removed" in result
 
     def test_multi_turn_tool_calls(self):
         stub = StubProvider([
             "TOOL: query_actor APT28",
             "TOOL: query_ioc 1.1.1.1",
-            "APT28 is linked to 1.1.1.1 via otx.",
+            final("APT28 is linked to 1.1.1.1.", "APT28", "1.1.1.1"),
         ])
         result = agent.ask("is APT28 connected to 1.1.1.1?", provider=stub)
-        assert result == "APT28 is linked to 1.1.1.1 via otx."
+        assert result.startswith("APT28 is linked to 1.1.1.1.")
         assert len(stub.calls) == 3
 
     def test_unknown_tool_name_reported_back_to_model(self):
-        stub = StubProvider([
-            "TOOL: delete_everything oops",
-            "I don't have that tool — final answer: no.",
-        ])
-        result = agent.ask("do something destructive", provider=stub)
-        assert result == "I don't have that tool — final answer: no."
+        stub = StubProvider(["TOOL: delete_everything oops", '{"claims": []}'])
+        assert agent.ask("do something destructive", provider=stub) == agent.NOTHING_CHECKED
         assert "Unknown tool" in stub.calls[1][1]
 
     def test_missing_argument_reported_back_to_model(self):
-        stub = StubProvider([
-            "TOOL: query_ioc",
-            "I need a value to look up.",
-        ])
-        result = agent.ask("look something up", provider=stub)
-        assert result == "I need a value to look up."
+        stub = StubProvider(["TOOL: query_ioc", '{"claims": []}'])
+        agent.ask("look something up", provider=stub)
         assert "requires an argument" in stub.calls[1][1]
 
     def test_tool_exception_does_not_crash_the_loop(self, monkeypatch):
         def _boom(arg):
             raise RuntimeError("simulated failure")
         monkeypatch.setitem(agent.TOOLS, "query_ioc", _boom)
-        stub = StubProvider([
-            "TOOL: query_ioc 1.1.1.1",
-            "That tool failed, but I can still respond.",
-        ])
-        result = agent.ask("what about 1.1.1.1", provider=stub)
-        assert result == "That tool failed, but I can still respond."
+        stub = StubProvider(["TOOL: query_ioc 1.1.1.1", '{"claims": []}'])
+        assert agent.ask("what about 1.1.1.1", provider=stub) == agent.NOTHING_CHECKED
         assert "error" in stub.calls[1][1]
 
     def test_provider_exception_returns_error_message(self):

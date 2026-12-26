@@ -224,7 +224,7 @@ theory ask "is APT28 connected to T1566?"
 theory ask "what are my own notes on Lazarus Group?"
 ```
 
-Answers come **only** from what THEORY has actually recorded — the persistent graph and your personal research notes — never from the model's own training data passed off as current intel. Works with any configured LLM provider (Claude, OpenAI, Ollama) via a provider-agnostic tool-calling protocol.
+Answers come **only** from what THEORY has actually recorded — the persistent graph and your personal research notes — never from the model's own training data passed off as current intel. Works with any configured LLM provider (Claude, OpenAI, Ollama) via a provider-agnostic tool-calling protocol. Each answer lists the records it rests on; see [How AI statements are checked](#how-ai-statements-are-checked).
 
 ### Change tracking — `theory diff` and `--watch`
 ```bash
@@ -421,6 +421,18 @@ The synopsis:
 - Covers origin, motivations, target sectors, signature TTPs, notable malware, and recent activity
 - Works with or without `--sources vendor` — synthesizes from structured MITRE data alone if needed
 - Appears at the top of both the terminal output and the markdown file
+
+### How AI statements are checked
+
+The model must give the exact source words behind every statement. THEORY then looks for those words itself, and removes a statement when:
+- the quote is not in the source
+- it contains a number, date, CVE, technique, address or name that the evidence does not
+- it drops a "not" or a "suspected" that the source has
+- the quote is about another known actor, or about something else
+
+Reports show the quotes, and how many statements were removed. If nothing passes, no AI text is shown. Advice, such as hunt ideas and containment steps, has no source to quote. It is labelled as AI-written, and lines naming an indicator, CVE or technique that THEORY did not supply are removed.
+
+This compares words, not meaning. A statement can still misread a real quote, so read the quote before you rely on it. It also cannot tell whether the source itself is right.
 
 **LLM provider resolution order:** Claude → OpenAI → Ollama. Set `THEORY_LLM_PROVIDER` in `.env` to override, or leave blank to auto-detect. Ollama runs fully offline. The same provider resolution backs `theory ask` and the LLM-generated playbook/exec-summary content.
 

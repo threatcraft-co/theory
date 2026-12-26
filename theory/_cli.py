@@ -584,7 +584,10 @@ def cmd_ask(argv: list[str]) -> None:
     answer = ask(question)
 
     _p("")
-    _p(answer)
+    if console:
+        console.print(answer, markup=False)   # quotes are third-party text
+    else:
+        print(answer)
     _p("")
 
 
@@ -1416,8 +1419,11 @@ def run(
                 queried_name = actor,   # the name the user typed
             )
             if _overview:
-                profile["actor_overview"] = _overview
-                logger.info("Actor overview synthesized (%d chars)", len(_overview))
+                profile["actor_overview"]         = _overview.text
+                profile["actor_overview_claims"]  = _overview.claims
+                profile["actor_overview_dropped"] = len(_overview.dropped)
+                logger.info("Actor overview: %d statements kept, %d removed",
+                            len(_overview.claims), len(_overview.dropped))
         else:
             logger.debug("No LLM provider — skipping actor overview")
     except Exception as _exc:
@@ -1580,8 +1586,13 @@ def _output_exec(profile: dict[str, Any], save: bool, sector: str = "") -> None:
         sector       = sector,
     )
     if not summary:
-        print("[theory] Executive summary generation returned nothing.", file=sys.stderr)
+        print(
+            "[theory] No executive summary: the model gave no statement that THEORY's data backs up.",
+            file=sys.stderr,
+        )
         return
+    from reporters.evidence import exec_markdown
+    summary = exec_markdown(summary["checked"], summary["suggestions"])
 
     try:
         print(summary)
