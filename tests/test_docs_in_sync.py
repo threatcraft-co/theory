@@ -100,7 +100,9 @@ class TestDocumentedFlagsExist:
             known.update(action.option_strings)
 
         # Trailing "-" excluded so STIX relationship arrows written as
-        # `--indicates-->` are not mistaken for flags.
+        # `--indicates-->` are not mistaken for flags. pip's own flags are
+        # not THEORY's.
+        readme = re.sub(r"pip install [^\n`]*", "", readme)
         documented = set(re.findall(r"(?<![-\w])(--[a-z][a-z0-9-]*[a-z0-9])(?![-\w])", readme))
         # Flags belonging to subcommands, not the main parser.
         subcommand_flags = {"--from", "--to", "--host", "--port", "--no-open",

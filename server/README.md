@@ -33,10 +33,10 @@ theory-repo/
 ### 1. Install web UI dependencies
 
 ```bash
-pip install -e ".[serve]"
+pip install --require-hashes -r requirements/app.lock
 ```
 
-This pulls `fastapi`, `uvicorn[standard]`, and `sse-starlette` from the optional group in `pyproject.toml`.
+This includes `fastapi`, `uvicorn[standard]`, and `sse-starlette`.
 
 ### 2. Wire the CLI command
 

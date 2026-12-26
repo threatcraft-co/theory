@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Every dependency can be installed at an exact, hash-checked version from `requirements/app.lock`.
+  The README's install steps and CI now use the lock files.
 - The web server accepts requests only from its own page. It used to accept any page served from
   this machine, on any port. Every API route now needs a declared permission, or it is refused.
 - API keys are kept in the system keychain. `theory keys set NAME` saves one, `theory keys import`
@@ -46,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The package's licence is declared in the current format. setuptools stops accepting the old one in
+  February 2027, which would have broken installing THEORY.
 - `--update-bundles`, `theory diff`, coverage-gap reports, Sigma skeletons and the web UI now
   use the same directories as the rest of THEORY. Outside a repo checkout they used the working
   directory, so a refresh downloaded files that later runs never read.
