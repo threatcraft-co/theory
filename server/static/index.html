@@ -778,6 +778,31 @@ code, .mono {
 /* ================================================================
    REDUCED MOTION
    ================================================================ */
+/* Sign-in: form on the left, line art on the right. Uses the tokens above,
+   so it follows the theme. */
+body.signed-out .hdr, body.signed-out .ftr { display: none; }
+body.signed-out .main { max-width: none; padding: 0; }
+.login { display: grid; grid-template-columns: minmax(360px, 480px) 1fr; min-height: 100vh; background: var(--login-ground); }
+.login-form { display: flex; flex-direction: column; justify-content: center; gap: var(--sp-4); padding: var(--sp-8); }
+.login-logo { font-family: var(--mono); letter-spacing: 2px; color: var(--text-1); }
+.login h1 { font-size: 40px; font-weight: 600; letter-spacing: -1px; color: var(--text-0); }
+.login p { color: var(--text-1); line-height: 1.5; }
+.login label { display: grid; gap: var(--sp-2); color: var(--text-1); }
+.login .inp { width: 100%; padding: 12px; background: var(--login-field); }
+.login .btn { justify-content: center; padding: 12px; background: var(--gold); color: #242339; font-weight: 600; }
+.login .btn:hover { filter: brightness(1.06); }
+.login-error { color: var(--err); min-height: 1.5em; }
+.login-art { width: 100%; height: 100%; min-height: 100vh; display: block; }
+@media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } }
+[data-theme="dark"]  { --login-ground: #242339; --login-field: #1c1b2e; --gold: #f0dfa8; }
+[data-theme="light"] { --login-ground: #ffffff; --login-field: #f0f2f8; --gold: #ead68f; }
+.who { color: var(--text-1); font-size: var(--text-sm); }
+.people-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+.people-row .grow { flex: 1 1 160px; }
+.people-form { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.people-form .inp { flex: 1 1 160px; }
+select.inp { width: auto; flex: 0 0 auto; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -795,9 +820,12 @@ code, .mono {
       <button role="tab" aria-selected="true" data-pg="query">Query</button>
       <button role="tab" aria-selected="false" data-pg="history">History</button>
       <button role="tab" aria-selected="false" data-pg="settings">Settings</button>
+      <button role="tab" aria-selected="false" data-pg="account" hidden>Account</button>
     </nav>
     <div class="hdr-right">
       <span class="hdr-status" id="connStatus"></span>
+      <span class="who" id="who"></span>
+      <button class="btn btn-ghost btn-sm" id="signOut" hidden>Sign out</button>
       <button class="hdr-theme" id="themeBtn" aria-label="Toggle theme"></button>
     </div>
   </header>
@@ -805,7 +833,7 @@ code, .mono {
   <main class="main" id="root"></main>
 
   <footer class="ftr">
-    Running locally via <code>theory serve</code>
+    <code>theory serve</code>
   </footer>
 </div>
 
@@ -879,10 +907,52 @@ code, .mono {
   </div>
 </template>
 
+<template id="t-login">
+  <div class="login">
+    <form class="login-form" id="l-form">
+      <div class="login-logo">THEORY</div>
+      <h1>Welcome.</h1>
+      <p>Sign in to see which threats you can detect, and which you can&rsquo;t.</p>
+      <label>Name
+        <input class="inp" id="l-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label>Password
+        <input class="inp" id="l-password" type="password" autocomplete="current-password" required>
+      </label>
+      <div class="login-error" id="l-error" role="alert"></div>
+      <button class="btn" type="submit" id="l-go">Sign in</button>
+    </form>
+    <svg class="login-art" id="l-art" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="l-sky" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#31438f"/><stop offset="1" stop-color="#1c1b2e"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="900" fill="url(#l-sky)"/>
+    </svg>
+  </div>
+</template>
+
+<template id="t-account">
+  <div class="pg-hd">
+    <div class="pg-title">Account</div>
+    <div class="pg-sub">Change your password</div>
+  </div>
+  <div class="card">
+    <form class="people-form" id="a-form">
+      <input class="inp" id="a-current" type="password" placeholder="Current password" aria-label="Current password"
+             autocomplete="current-password" required>
+      <input class="inp" id="a-new" type="password" placeholder="New password, 15 characters or more"
+             aria-label="New password" autocomplete="new-password" required>
+      <button class="btn btn-accent btn-sm" type="submit">Change</button>
+    </form>
+  </div>
+</template>
+
 <template id="t-settings">
   <div class="pg-hd">
     <div class="pg-title">Settings</div>
-    <div class="pg-sub">API key management</div>
+    <div class="pg-sub">API keys and people</div>
   </div>
 
   <div class="notice">
@@ -907,6 +977,27 @@ code, .mono {
       <input class="inp" id="s-new-name" placeholder="KEY_NAME" style="flex:0 0 160px;">
       <input class="inp" id="s-new-val" type="password" placeholder="Value" style="flex:1;">
       <button class="btn btn-accent btn-sm" id="s-add">Add</button>
+    </div>
+  </div>
+
+  <div id="s-team" hidden>
+    <div class="card">
+      <div class="card-hd">People</div>
+      <div id="s-people"></div>
+    </div>
+    <div class="card">
+      <div class="card-hd">Add a person</div>
+      <form class="people-form" id="s-person">
+        <input class="inp" id="s-person-name" placeholder="Name" aria-label="Name" autocomplete="off" required>
+        <input class="inp" id="s-person-password" type="password" placeholder="First password, 15 characters or more"
+               aria-label="First password" autocomplete="new-password" required>
+        <select class="inp" id="s-person-role" aria-label="Role"></select>
+        <button class="btn btn-accent btn-sm" type="submit">Add</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-hd">Recent activity</div>
+      <div id="s-audit"></div>
     </div>
   </div>
 </template>
@@ -1010,7 +1101,7 @@ code, .mono {
     navBtns.forEach(function (b) {
       b.setAttribute("aria-selected", b.dataset.pg === page);
     });
-    var init = { query: initQuery, history: initHistory, settings: initSettings };
+    var init = { query: initQuery, history: initHistory, settings: initSettings, account: initAccount };
     if (init[page]) init[page]();
   }
 
@@ -1050,6 +1141,8 @@ code, .mono {
     if (!res.ok) {
       var body;
       try { body = await res.json(); } catch (_) { body = {}; }
+      // The session ended: expired, signed out elsewhere, or account disabled.
+      if (res.status === 401 && signedIn) showLogin();
       throw new Error(body.detail || res.statusText);
     }
     return res.json();
@@ -1062,6 +1155,86 @@ code, .mono {
       body: JSON.stringify(body),
     });
   }
+
+  /* ==============================================================
+     SIGNING IN
+     ============================================================== */
+  var signedIn = false;
+
+  // What each page needs. The server enforces this; here it only hides
+  // pages that would be refused.
+  var pageNeeds = { query: "run", history: "read", settings: "manage", account: "read" };
+
+  function enter(user, signIn) {
+    signedIn = signIn;
+    document.body.classList.remove("signed-out");
+    document.getElementById("who").textContent = signIn ? user.name + " · " + user.role : "";
+    document.getElementById("signOut").hidden = !signIn;
+    var first = null;
+    navBtns.forEach(function (b) {
+      var allowed = user.permissions.indexOf(pageNeeds[b.dataset.pg]) !== -1 &&
+        (signIn || b.dataset.pg !== "account");
+      b.hidden = !allowed;
+      if (allowed && !first) first = b.dataset.pg;
+    });
+    currentPage = null;
+    go(first);
+  }
+
+  function showLogin() {
+    signedIn = false;
+    currentPage = null;
+    document.body.classList.add("signed-out");
+    root.innerHTML = "";
+    root.appendChild(document.getElementById("t-login").content.cloneNode(true));
+    drawLoginArt(document.getElementById("l-art"));
+
+    var error = document.getElementById("l-error");
+    var button = document.getElementById("l-go");
+    var password = document.getElementById("l-password");
+    document.getElementById("l-name").focus();
+    document.getElementById("l-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      error.textContent = "";
+      button.disabled = true;
+      try {
+        var data = await post("/login", {
+          name: document.getElementById("l-name").value, password: password.value,
+        });
+        enter(data.user, true);
+      } catch (e) {
+        error.textContent = e.message;
+        password.value = "";
+        password.focus();
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  // Flowing contour lines, a few of them gold.
+  function drawLoginArt(svg) {
+    for (var i = 0; i < 34; i++) {
+      var y = -60 + i * 30, d = "M-20 " + y;
+      for (var x = 0; x <= 840; x += 8) {
+        var lift = 150 * Math.sin(x / 210 + i / 9) * Math.exp(-Math.pow((y - 430) / 420, 2));
+        d += " L" + x + " " + (y + lift + 36 * Math.sin(x / 95 - i / 5)).toFixed(1);
+      }
+      var line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      line.setAttribute("d", d);
+      line.setAttribute("fill", "none");
+      line.setAttribute("stroke-linejoin", "round");
+      line.setAttribute("stroke", i % 6 === 2 ? "#f0dfa8" : "#8fa3ea");
+      line.setAttribute("stroke-width", i % 6 === 2 ? "2" : "1.2");
+      line.setAttribute("opacity", i % 6 === 2 ? "0.85" : "0.4");
+      svg.appendChild(line);
+    }
+  }
+
+  document.getElementById("signOut").addEventListener("click", async function () {
+    try { await post("/logout", {}); } catch (_) { /* already signed out */ }
+    showLogin();
+  });
 
   /* ==============================================================
      QUERY PAGE
@@ -1436,7 +1609,111 @@ code, .mono {
       }
     });
 
+    if (signedIn) initTeam();
     await loadKeys();
+  }
+
+  function initAccount() {
+    var form = document.getElementById("a-form");
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      try {
+        await post("/password", {
+          current: document.getElementById("a-current").value,
+          new: document.getElementById("a-new").value,
+        });
+        form.reset();
+        toast("Password changed. Other devices are signed out.");
+      } catch (e) {
+        toast(e.message, "err");
+      }
+    });
+  }
+
+  async function initTeam() {
+    document.getElementById("s-team").hidden = false;
+    document.getElementById("s-person").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var name = document.getElementById("s-person-name");
+      var password = document.getElementById("s-person-password");
+      if (await changeTeam("Added " + name.value, "POST", "/users", {
+        name: name.value, password: password.value,
+        role: document.getElementById("s-person-role").value,
+      })) { name.value = ""; password.value = ""; }
+    });
+    await loadTeam();
+  }
+
+  async function changeTeam(done, method, path, body) {
+    try {
+      await api(path, { method: method, body: JSON.stringify(body) });
+      toast(done);
+      return true;
+    } catch (e) {
+      toast(e.message, "err");
+      return false;
+    } finally {
+      if (signedIn) await loadTeam();
+    }
+  }
+
+  function roleOptions(select, roles, chosen) {
+    roles.forEach(function (role) {
+      var option = document.createElement("option");
+      option.value = option.textContent = role;
+      option.selected = role === chosen;
+      select.appendChild(option);
+    });
+  }
+
+  async function loadTeam() {
+    var team, log;
+    try {
+      team = await api("/users");
+      log = await api("/audit");
+    } catch (e) {
+      toast(e.message, "err");
+      return;
+    }
+    var people = document.getElementById("s-people");
+    var audit = document.getElementById("s-audit");
+    if (!people || !audit) return;         // the page changed meanwhile
+    var newRole = document.getElementById("s-person-role");
+    if (!newRole.options.length) roleOptions(newRole, team.roles, "viewer");
+
+    people.innerHTML = "";
+    team.users.forEach(function (user) {
+      var path = "/users/" + encodeURIComponent(user.name);
+      var row = document.createElement("div");
+      row.className = "people-row";
+      var name = document.createElement("span");
+      name.className = "grow";
+      name.textContent = user.name + (user.active ? "" : " (disabled)");
+      var role = document.createElement("select");
+      role.className = "inp";
+      role.setAttribute("aria-label", "Role for " + user.name);
+      roleOptions(role, team.roles, user.role);
+      role.addEventListener("change", function () {
+        changeTeam(user.name + " is now " + role.value, "PATCH", path, { role: role.value });
+      });
+      var toggle = document.createElement("button");
+      toggle.className = "btn btn-ghost btn-sm";
+      toggle.textContent = user.active ? "Disable" : "Enable";
+      toggle.addEventListener("click", function () {
+        changeTeam((user.active ? "Disabled " : "Enabled ") + user.name, "PATCH", path, { active: !user.active });
+      });
+      row.append(name, role, toggle);
+      people.appendChild(row);
+    });
+
+    audit.innerHTML = "";
+    log.entries.slice(0, 20).forEach(function (entry) {
+      var row = document.createElement("div");
+      row.className = "people-row";
+      row.textContent = new Date(entry.at * 1000).toLocaleString() + " · " + entry.actor + " · " +
+        entry.action + (entry.target ? " · " + entry.target : "");
+      audit.appendChild(row);
+    });
   }
 
   async function loadKeys() {
@@ -1518,14 +1795,19 @@ code, .mono {
   /* ==============================================================
      BOOT
      ============================================================== */
-  // Verify connection on load
-  api("/formats").then(function () {
-    setConn(true);
-  }).catch(function () {
+  api("/session").then(function (session) {
+    if (session.user) {
+      enter(session.user, session.sign_in);
+    } else if (session.sign_in) {
+      showLogin();
+    } else {
+      root.innerHTML = '<div class="empty">Open the full link printed by <code>theory serve</code>. ' +
+        'It carries the access token this page needs.</div>';
+    }
+  }).catch(function (e) {
     setConn(false);
+    root.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
   });
-
-  go("query");
 })();
 </script>
 </body>

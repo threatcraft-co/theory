@@ -105,7 +105,7 @@ class TestDocumentedFlagsExist:
         # Flags belonging to subcommands, not the main parser.
         subcommand_flags = {"--from", "--to", "--host", "--port", "--no-open",
                             "--reload", "--expose-api-keys", "--rules", "--json", "--strict",
-                            "--repo", "--rule"}
+                            "--repo", "--rule", "--role"}
         missing = sorted(f for f in documented - known - subcommand_flags)
         assert not missing, f"README documents flags that do not exist: {missing}"
 

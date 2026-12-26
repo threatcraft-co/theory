@@ -2313,6 +2313,11 @@ def main(argv: list[str] | None = None) -> None:
         from theory.detection_cli import main as detection_main
         sys.exit(detection_main(_args))
 
+    # ── `theory users` — who can sign in to `theory serve` ────────────
+    if _args and _args[0] == "users":
+        from theory.users_cli import main as users_main
+        sys.exit(users_main(_args[1:]))
+
     # ── `theory keys` — API keys in the system keychain ───────────────
     if _args and _args[0] == "keys":
         from theory.keys_cli import main as keys_main
