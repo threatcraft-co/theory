@@ -110,7 +110,7 @@ include = [
 # and the wheel shipped with no alias table at all. The YAML now lives in
 # theory/data/ (a real package directory) and is resolved via theory.paths.
 theory = ["data/*.yaml"]
-server = ["static/*.html", "static/*.css", "static/*.js"]
+server = ["static/*.html", "static/*.css", "static/*.js", "static/*.svg"]
 
 [tool.ruff]
 line-length = 120

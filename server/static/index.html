@@ -185,11 +185,11 @@ code, .mono {
 }
 
 .hdr-logo {
-  font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--accent);
+  --ring: 5px;
+  width: 104px;
+  aspect-ratio: 2123 / 403;
+  fill: currentColor;
+  color: var(--text-0);
   flex-shrink: 0;
 }
 
@@ -281,7 +281,7 @@ code, .mono {
 }
 
 .pg-title {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--text-xl);
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -307,7 +307,7 @@ code, .mono {
 }
 
 .card-hd {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--text-1);
@@ -782,17 +782,24 @@ code, .mono {
    so it follows the theme. */
 body.signed-out .hdr, body.signed-out .ftr { display: none; }
 body.signed-out .main { max-width: none; padding: 0; }
-.login { display: grid; grid-template-columns: minmax(360px, 480px) 1fr; min-height: 100vh; background: var(--login-ground); }
-.login-form { display: flex; flex-direction: column; justify-content: center; gap: var(--sp-4); padding: var(--sp-8); }
-.login-logo { font-family: var(--mono); letter-spacing: 2px; color: var(--text-1); }
-.login h1 { font-size: 40px; font-weight: 600; letter-spacing: -1px; color: var(--text-0); }
+/* The page is exactly as tall as the window. The art fills what it is given:
+   left to its own proportions it grew taller than wide windows and pushed the
+   form off the bottom. Auto margins centre the form and still let it scroll. */
+.login { display: grid; grid-template-columns: minmax(360px, 480px) 1fr; height: 100vh; height: 100dvh; background: var(--login-ground); }
+.login-form { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-8); min-height: 0; overflow-y: auto; }
+.login-form > * { flex-shrink: 0; }
+.login-logo { --ring: 1.5px; width: 240px; aspect-ratio: 2123 / 403; margin: auto 0 var(--sp-6); fill: currentColor; color: var(--text-0); }
+.login h1 { color: var(--text-0); line-height: 0; }
+.login h1 svg { width: 210px; aspect-ratio: 4559 / 780; fill: currentColor; }
+.login-maker { width: 112px; aspect-ratio: 802 / 82; margin-top: auto; fill: currentColor; color: var(--text-1); }
+.login .btn { margin-bottom: var(--sp-4); }
 .login p { color: var(--text-1); line-height: 1.5; }
 .login label { display: grid; gap: var(--sp-2); color: var(--text-1); }
 .login .inp { width: 100%; padding: 12px; background: var(--login-field); }
 .login .btn { justify-content: center; padding: 12px; background: var(--gold); color: #242339; font-weight: 600; }
 .login .btn:hover { filter: brightness(1.06); }
 .login-error { color: var(--err); min-height: 1.5em; }
-.login-art { width: 100%; height: 100%; min-height: 100vh; display: block; }
+.login-art { width: 100%; height: 100%; min-height: 0; display: block; }
 @media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } }
 [data-theme="dark"]  { --login-ground: #242339; --login-field: #1c1b2e; --gold: #f0dfa8; }
 [data-theme="light"] { --login-ground: #ffffff; --login-field: #f0f2f8; --gold: #ead68f; }
@@ -815,7 +822,7 @@ select.inp { width: auto; flex: 0 0 auto; }
 <div class="shell">
 
   <header class="hdr">
-    <div class="hdr-logo">THEORY</div>
+    <svg class="hdr-logo" role="img" aria-label="THEORY"><use href="/static/brand.svg#theory"/></svg>
     <nav class="hdr-nav" id="nav" role="tablist">
       <button role="tab" aria-selected="true" data-pg="query">Query</button>
       <button role="tab" aria-selected="false" data-pg="history">History</button>
@@ -910,8 +917,8 @@ select.inp { width: auto; flex: 0 0 auto; }
 <template id="t-login">
   <div class="login">
     <form class="login-form" id="l-form">
-      <div class="login-logo">THEORY</div>
-      <h1>Welcome.</h1>
+      <svg class="login-logo" role="img" aria-label="THEORY"><use href="/static/brand.svg#theory"/></svg>
+      <h1><svg role="img" aria-label="Welcome."><use href="/static/brand.svg#welcome"/></svg></h1>
       <p>Sign in to see which threats you can detect, and which you can&rsquo;t.</p>
       <label>Name
         <input class="inp" id="l-name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -921,6 +928,7 @@ select.inp { width: auto; flex: 0 0 auto; }
       </label>
       <div class="login-error" id="l-error" role="alert"></div>
       <button class="btn" type="submit" id="l-go">Sign in</button>
+      <svg class="login-maker" role="img" aria-label="Threatcraft"><use href="/static/brand.svg#threatcraft"/></svg>
     </form>
     <svg class="login-art" id="l-art" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>

@@ -42,12 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The web UI shows the THEORY logo on the sign-in page and in the header, instead of plain text.
 - Reports no longer call a technique covered because a public rule exists. The dossier meter now
   reads "Public rules available", and the `--detection-path` report says it compares tags only.
 - Three vendor feeds that were configured as `http://` now use `https://`.
 
 ### Fixed
 
+- On wide windows the sign-in form was pushed down and its button was out of view.
 - The package's licence is declared in the current format. setuptools stops accepting the old one in
   February 2027, which would have broken installing THEORY.
 - `--update-bundles`, `theory diff`, coverage-gap reports, Sigma skeletons and the web UI now

@@ -192,3 +192,15 @@ def test_actions_are_recorded_without_secrets(people):
     for expected in ("signed in", "OTX_API_KEY", "dossier started", "APT28", "sign-in failed"):
         assert expected in text
     assert "supersecretvalue" not in text and "typed-my-password-here" not in text
+
+
+def test_every_brand_drawing_the_page_uses_is_served():
+    """A missing drawing leaves an empty space, and nothing else notices."""
+    import re
+
+    from server.app import STATIC_DIR
+
+    page = (STATIC_DIR / "index.html").read_text()
+    used = set(re.findall(r'href="/static/brand\.svg#([a-z]+)"', page))
+    drawn = set(re.findall(r'<symbol id="([a-z]+)"', (STATIC_DIR / "brand.svg").read_text()))
+    assert used == drawn == {"theory", "threatcraft", "welcome"}
