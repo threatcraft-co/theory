@@ -1973,6 +1973,7 @@ change tracking (one step of history, free, after any --output json/all run):
 detection testing (offline, needs `pip install -e ".[detect]"`):
   theory coverage --actor APT28 --rules ~/my-rules   # which techniques your rules are shown to detect
   theory test-rules ~/my-rules                       # run rules against recorded attack logs
+  theory save-rule --actor APT28 --technique T1003.003 --repo ~/my-rules   # commit a proven rule to a new branch
 
 watch mode (re-run on a timer, report only what changed; Ctrl+C to stop):
   theory --actor APT28 --watch
@@ -2316,8 +2317,8 @@ def main(argv: list[str] | None = None) -> None:
         cmd_diff(_args[1:])
         return
 
-    # ── `theory coverage` / `theory test-rules` — do my rules work? ────
-    if _args and _args[0] in {"coverage", "test-rules"}:
+    # ── `theory coverage` / `test-rules` / `save-rule` — detection work ─
+    if _args and _args[0] in {"coverage", "test-rules", "save-rule"}:
         from theory.detection_cli import main as detection_main
         sys.exit(detection_main(_args))
 

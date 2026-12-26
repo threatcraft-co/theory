@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `theory coverage --actor NAME [--rules PATH]` separates techniques with a rule that fired on a
   recorded attack from techniques where a rule merely exists, and suggests proven public rules.
   Both need the new `detect` extra.
+- `theory save-rule --actor NAME --technique ID --repo PATH` commits a proven rule and its evidence
+  to a new branch of a local Git repository. It never pushes or changes checked-out files.
 
 ### Security
 

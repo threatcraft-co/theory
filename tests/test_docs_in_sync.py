@@ -104,7 +104,8 @@ class TestDocumentedFlagsExist:
         documented = set(re.findall(r"(?<![-\w])(--[a-z][a-z0-9-]*[a-z0-9])(?![-\w])", readme))
         # Flags belonging to subcommands, not the main parser.
         subcommand_flags = {"--from", "--to", "--host", "--port", "--no-open",
-                            "--reload", "--expose-api-keys", "--rules", "--json", "--strict"}
+                            "--reload", "--expose-api-keys", "--rules", "--json", "--strict",
+                            "--repo", "--rule"}
         missing = sorted(f for f in documented - known - subcommand_flags)
         assert not missing, f"README documents flags that do not exist: {missing}"
 
