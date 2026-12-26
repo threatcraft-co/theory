@@ -6,7 +6,7 @@ Pulls threat actor intelligence from AlienVault OTX.
 Key fix vs Phase 4 initial: OTX search results don't include indicators —
 we must fetch each pulse individually via /api/v1/pulses/{id} to get IOCs.
 
-API key: set OTX_API_KEY in .env
+API key: theory keys set OTX_API_KEY
 """
 
 from __future__ import annotations
@@ -18,10 +18,10 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
-from pathlib import Path
 from typing import Any
 from urllib.request import Request
 
+from theory import keys
 from theory.safe_http import urlopen
 from urllib.error import HTTPError
 from urllib.parse import quote
@@ -72,14 +72,14 @@ class AlienVaultOTXCollector(BaseCollector):
     SOURCE_ID = SOURCE_ID
 
     def __init__(self):
-        self._api_key = self._load_api_key()
+        self._api_key = keys.get("OTX_API_KEY")
 
     def query(self, actor_name: str) -> dict | None:
         return self.collect(actor_name)
 
     def collect(self, actor_name: str) -> dict[str, Any] | None:
         if not self._api_key:
-            logger.error("OTX_API_KEY not set. Add it to your .env file.")
+            logger.error("OTX_API_KEY not set. Save it with: theory keys set OTX_API_KEY")
             return None
 
         from theory.actors import registry
@@ -129,22 +129,6 @@ class AlienVaultOTXCollector(BaseCollector):
             "pulse_count": len(pulses),
             "raw_source":  "AlienVault OTX",
         }
-
-    # ------------------------------------------------------------------
-    # API key
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _load_api_key() -> str:
-        key = os.environ.get("OTX_API_KEY", "")
-        if key:
-            return key
-        env_path = Path(".env")
-        if env_path.exists():
-            for line in env_path.read_text().splitlines():
-                if line.startswith("OTX_API_KEY="):
-                    return line.split("=", 1)[1].strip().strip('"').strip("'")
-        return ""
 
     # ------------------------------------------------------------------
     # Pulse search — search returns stubs, fetch each pulse for IOCs

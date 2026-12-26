@@ -39,7 +39,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta
@@ -47,6 +46,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.request import Request
 
+from theory import keys
 from theory.safe_http import urlopen
 from urllib.error import HTTPError, URLError
 
@@ -286,13 +286,7 @@ class VendorIntelCollector:
         # Load session cookie if configured
         feed_slug  = _slugify(feed.get("name", url)).upper()
         cookie_key = f"FEED_COOKIE_{feed_slug}"
-        cookie_val = os.environ.get(cookie_key, "")
-        if not cookie_val:
-            env_path = Path(".env")
-            if env_path.exists():
-                for line in env_path.read_text().splitlines():
-                    if line.startswith(f"{cookie_key}="):
-                        cookie_val = line.split("=", 1)[1].strip().strip('"\'')
+        cookie_val = keys.get(cookie_key)
         if cookie_val:
             headers["Cookie"] = cookie_val
 

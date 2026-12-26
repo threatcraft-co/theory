@@ -32,7 +32,6 @@ are cached; failures and error replies are not.
 from __future__ import annotations
 
 import logging
-import os
 import re
 import time
 from datetime import timedelta
@@ -41,6 +40,7 @@ from typing import Any
 from collectors._abusech import interpret_query_status
 from collectors.base import BaseCollector
 
+from theory import keys
 from theory.disk_cache import DiskCache
 from theory.http_client import BadResponse, HttpClient, HttpError
 
@@ -93,7 +93,7 @@ class ThreatFoxCollector(BaseCollector):
     SOURCE_ID = SOURCE_ID
 
     def __init__(self, api_key: str = ""):
-        self._abusech_key = api_key or os.environ.get("ABUSECH_API_KEY", "")
+        self._abusech_key = api_key or keys.get("ABUSECH_API_KEY")
         self._http = HttpClient(
             timeout=TIMEOUT, attempts=RETRY_MAX, backoff=RETRY_WAIT,
             headers={"Auth-Key": self._abusech_key},

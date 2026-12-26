@@ -665,6 +665,7 @@ code, .mono {
   flex-shrink: 0;
 }
 
+.key-place { font-size: 12px; opacity: .75; white-space: nowrap; }
 .key-val {
   flex: 1;
   font-family: var(--mono);
@@ -887,9 +888,8 @@ code, .mono {
   <div class="notice">
     <span class="notice-icon">&#x1f512;</span>
     <div>
-      Keys are stored in your local <code>.env</code> file and never leave
-      your machine. They are sent only to the intelligence APIs they
-      authenticate against, over HTTPS, by the collectors you enable.
+      <span id="s-where"></span> Each key is sent only to the service it
+      belongs to, over HTTPS, by the collectors you enable.
     </div>
   </div>
 
@@ -1032,6 +1032,10 @@ code, .mono {
   async function api(path, opts) {
     opts = opts || {};
     opts.headers = apiHeaders(opts.headers);
+    // The server refuses any change that is not sent as JSON, DELETE included.
+    if (opts.method && !opts.headers["Content-Type"]) {
+      opts.headers["Content-Type"] = "application/json";
+    }
 
     var res;
     try {
@@ -1409,8 +1413,7 @@ code, .mono {
      SETTINGS PAGE
      ============================================================== */
   async function initSettings() {
-    await loadKeys();
-
+    // Before loading: the keychain can take a moment, and Add must work meanwhile.
     document.getElementById("s-add").addEventListener("click", async function () {
       var nameInp = document.getElementById("s-new-name");
       var valInp  = document.getElementById("s-new-val");
@@ -1432,6 +1435,8 @@ code, .mono {
         toast("Error: " + e.message, "err");
       }
     });
+
+    await loadKeys();
   }
 
   async function loadKeys() {
@@ -1439,6 +1444,10 @@ code, .mono {
     try {
       var data = await api("/settings");
       var keys = data.keys;
+      document.getElementById("s-where").textContent = data.keychain
+        ? "New keys are saved in your " + data.keychain + "."
+        : "No system keychain was found, so keys are saved in your local .env file.";
+      var places = { keychain: "Keychain", file: ".env file", environment: "Environment" };
       if (!keys.length) {
         container.innerHTML = '<div class="empty empty-sm">No keys configured. Add one below.</div>';
         return;
@@ -1450,6 +1459,7 @@ code, .mono {
         row.innerHTML =
           '<span class="key-name">' + esc(k.name) + '</span>' +
           '<span class="key-val">' + esc(k.masked) + '</span>' +
+          '<span class="key-place">' + esc(places[k.stored]) + '</span>' +
           '<div class="key-actions">' +
             '<button class="btn btn-ghost btn-sm js-edit">Edit</button>' +
             '<button class="btn btn-danger btn-sm js-del">Del</button>' +

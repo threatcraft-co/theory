@@ -32,13 +32,13 @@ would be worse than useless.
 from __future__ import annotations
 
 import logging
-import os
 from datetime import timedelta
 
 from collectors._enrich import enrich_keys
 from collectors._ip import is_public_ip
 from collectors.base import BaseCollector
 
+from theory import keys
 from theory.disk_cache import DiskCache
 from theory.http_client import HttpClient, NotFound
 
@@ -71,7 +71,7 @@ class GreyNoiseCollector(BaseCollector):
         super().__init__(api_key=api_key, config=config or {})
         # Fall back to env var so the collector works when instantiated
         # with no arguments.
-        self._gn_key = api_key or os.environ.get("GREYNOISE_API_KEY", "")
+        self._gn_key = api_key or keys.get("GREYNOISE_API_KEY")
         # The Community quota is weekly, so a 429 is not worth waiting out:
         # enrich_keys stops the run instead. Other transient errors retry.
         self._http = HttpClient(

@@ -59,8 +59,7 @@ pip install -e .
 theory --update-bundles
 
 # 5. Configure your API keys
-cp .env.example .env
-# Edit .env and add your OTX_API_KEY (free at otx.alienvault.com)
+theory keys set OTX_API_KEY      # free at otx.alienvault.com; saved in your system keychain
 # Everything else — 13 of the 20 sources — needs no key at all
 
 # 6. Run your first dossier
@@ -362,7 +361,7 @@ Widely-used tooling is not attribution evidence.
 
 THEORY is local-first: dossiers, the correlation graph, your personal notes and every cache stay on your machine. Two things can send data out, and you control both.
 
-**1. Source lookups.** Each source you enable is queried over HTTPS. Collectors that look an actor or malware family up (Malpedia, OTX, ThreatFox and so on) send that name; ATT&CK, Sigma and YARA run from local copies after `--update-bundles`. The enrichment sources send the **indicator itself** to a third party: public IPs to GreyNoise, AbuseIPDB and Shodan InternetDB, and domains/URLs to urlscan.io. If an indicator is sensitive (for instance one from your own incident), leave those sources out with `--sources`. Private and reserved addresses are never sent. Your API keys are read from your environment or `.env` and are sent only to the service they belong to.
+**1. Source lookups.** Each source you enable is queried over HTTPS. Collectors that look an actor or malware family up (Malpedia, OTX, ThreatFox and so on) send that name; ATT&CK, Sigma and YARA run from local copies after `--update-bundles`. The enrichment sources send the **indicator itself** to a third party: public IPs to GreyNoise, AbuseIPDB and Shodan InternetDB, and domains/URLs to urlscan.io. If an indicator is sensitive (for instance one from your own incident), leave those sources out with `--sources`. Private and reserved addresses are never sent. Each API key is sent only to the service it belongs to.
 
 **2. LLM synthesis.** This is the one part that can send the *whole actor profile* off your machine. It is opt-in by provider class:
 
@@ -373,6 +372,23 @@ theory --actor APT28 --llm cloud    # allow Claude / OpenAI
 ```
 
 Set `THEORY_LLM` in `.env` to make a choice permanent. The default is `local`: simply having `ANTHROPIC_API_KEY` in your environment is not taken as consent to send actor profiles — including anything derived from `--sources personal` — to a third party on every run. When a cloud key is configured but the policy declines it, THEORY says so and names the flag.
+
+---
+
+### Where API keys are kept
+
+`theory keys set NAME` saves a key in the macOS Keychain, the Windows Credential Manager, or the desktop keyring on Linux. The web UI's Settings page saves keys there too.
+
+```bash
+theory keys                    # where each key is kept (never shows the key)
+theory keys set OTX_API_KEY    # asks for the key, so it stays out of your shell history
+theory keys import             # moves keys from an existing .env into the keychain
+theory keys delete OTX_API_KEY
+```
+
+An environment variable is used first, then the keychain, then `.env`. Where there is no keychain, such as a server, keep using `.env` or environment variables. Set `THEORY_KEYCHAIN=off` to ignore the keychain.
+
+This keeps keys out of backups, synced folders and commits. It does not stop a malicious program that is already running under your account.
 
 ---
 
@@ -395,9 +411,9 @@ The synopsis:
 When you add `vendor` to your sources, THEORY fetches recent articles from 50 threat research blogs (Mandiant, Google TAG, Unit 42, Secureworks, Recorded Future, CrowdStrike, Kaspersky GReAT, Check Point Research, Sophos, Proofpoint, and more) and uses an LLM to synthesize what each article reveals about your actor specifically. Sites without an RSS feed can be ingested via a sitemap-based feed type instead — see "Adding custom feeds" below.
 
 ```bash
-# Set your preferred provider and API key in .env
-THEORY_LLM_PROVIDER=claude
-ANTHROPIC_API_KEY=your_key_here
+# Choose a provider in .env, and save its key in the keychain
+echo "THEORY_LLM_PROVIDER=claude" >> .env
+theory keys set ANTHROPIC_API_KEY
 
 # Run with synthesis
 theory --actor "Lazarus Group" --sources mitre,malpedia,otx,vendor

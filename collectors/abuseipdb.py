@@ -23,13 +23,13 @@ is cached for the IPs it did not reach (see collectors/_enrich.py).
 from __future__ import annotations
 
 import logging
-import os
 from datetime import timedelta
 
 from collectors._enrich import enrich_keys
 from collectors._ip import is_public_ip
 from collectors.base import BaseCollector
 
+from theory import keys
 from theory.disk_cache import DiskCache
 from theory.http_client import HttpClient, HttpError
 
@@ -63,7 +63,7 @@ class AbuseIPDBCollector(BaseCollector):
         super().__init__(api_key=api_key, config=config or {})
         # Fall back to env var so the collector works when instantiated
         # with no arguments.
-        self._abuseipdb_key = api_key or os.environ.get("ABUSEIPDB_API_KEY", "")
+        self._abuseipdb_key = api_key or keys.get("ABUSEIPDB_API_KEY")
         # 1000 checks/day: a 429 means the quota is gone, not that waiting a
         # couple of seconds will help, so it is not retried. enrich_keys
         # stops the run on RateLimited. Other transient errors retry.

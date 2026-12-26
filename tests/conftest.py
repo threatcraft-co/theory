@@ -63,6 +63,9 @@ def hermetic_env(monkeypatch, tmp_path):
     # Stop theory._cli's import-time load_dotenv() from reading a real .env
     monkeypatch.setenv("THEORY_DISABLE_DOTENV", "1")
 
+    # Never touch the developer's real keychain
+    monkeypatch.setenv("THEORY_KEYCHAIN", "off")
+
     # Relative cache/output paths land here instead of in the repo
     monkeypatch.chdir(tmp_path)
 

@@ -8,7 +8,7 @@ Security model
 "Localhost only" is not by itself a security boundary for a browser-facing
 service. Any page the user visits can issue requests to 127.0.0.1, and can
 re-point its own hostname there (DNS rebinding) to get same-origin access.
-This server holds the user's API keys in .env and can rewrite that file, so
+This server can change the user's API keys and rewrite .env, so
 three controls apply to every /api/ route:
 
   * TrustedHostMiddleware pins the Host header to loopback names, which is
@@ -30,6 +30,7 @@ import base64
 import hashlib
 import json
 import logging
+import os
 import re
 import secrets
 import uuid
@@ -57,6 +58,7 @@ SERVER_DIR = Path(__file__).resolve().parent
 STATIC_DIR = SERVER_DIR / "static"
 PROJECT_ROOT = SERVER_DIR.parent
 CONFIG_DIR = PROJECT_ROOT / "config"
+from theory import keys
 from theory.paths import config_file as _config_file, output_dir as _output_dir
 
 # The same directory the CLI writes to (THEORY_HOME, checkout, or user data dir).
@@ -726,24 +728,34 @@ async def serve_dossier_file(name: str, filename: str):
 
 
 # ---------------------------------------------------------------------------
-# API: Settings (.env key management)
+# API: Settings (API keys and .env)
 # ---------------------------------------------------------------------------
 
 @app.get("/api/settings")
 async def get_settings():
-    """Return .env keys with masked values. Never sends raw keys to the client."""
-    raw = _read_env()
+    """Names, masked values and where each is kept. Never sends a raw key."""
+    # Later places win, in the order theory.keys looks them up.
+    found = {name: (value, "file") for name, value in _read_env().items()}
+    try:
+        found |= {name: (keys.keychain_get(name), "keychain") for name in keys.stored()}
+    except keys.KeychainError as exc:
+        logger.warning("Keychain not readable: %s", exc)
+    for name in {*keys.KNOWN, *found}:
+        value = os.environ.get(name, "").strip()
+        if value and keys.is_secret(name):
+            found[name] = (value, "environment")
     return {
+        "keychain": keys.keychain_name(),
         "keys": [
-            {"name": k, "masked": _mask(v), "length": len(v)}
-            for k, v in raw.items()
-        ]
+            {"name": name, "masked": _mask(value), "length": len(value), "stored": where}
+            for name, (value, where) in found.items()
+        ],
     }
 
 
 @app.put("/api/settings/{key}")
 async def update_setting(key: str, request: Request):
-    """Add or update a single .env key."""
+    """Save a key in the keychain, or in .env if there is none. Settings go in .env."""
     body = await request.json()
     value = body.get("value")
     if value is None:
@@ -755,23 +767,39 @@ async def update_setting(key: str, request: Request):
             detail="key must be UPPER_SNAKE_CASE, starting with a letter",
         )
 
-    env = _read_env()
-    env[key] = _validate_env_value(value)
-    _write_env(env)
+    value = _validate_env_value(value)
+    if keys.is_secret(key) and value.strip() and keys.keychain_available():
+        try:
+            keys.store(key, value)
+        except keys.KeychainError as exc:
+            # Not written to .env instead: the user would think it was protected.
+            raise HTTPException(status_code=503, detail=f"The keychain refused the key: {exc}") from exc
+        keys.drop_from_env_file(ENV_FILE, {key})
+        where = "keychain"
+    else:
+        env = _read_env()
+        env[key] = value
+        _write_env(env)
+        where = "file"
 
-    return {"key": key, "masked": _mask(str(value))}
+    return {"key": key, "masked": _mask(value), "stored": where}
 
 
 @app.delete("/api/settings/{key}")
 async def delete_setting(key: str):
-    """Remove a key from .env."""
+    """Remove a key from the keychain and from .env."""
     if not _ENV_KEY_RE.match(key):
         raise HTTPException(status_code=400, detail="Invalid key name")
     env = _read_env()
-    if key not in env:
+    try:
+        in_keychain = keys.is_secret(key) and keys.delete(key)
+    except keys.KeychainError as exc:
+        raise HTTPException(status_code=503, detail=f"The keychain refused: {exc}") from exc
+    if key in env:
+        del env[key]
+        _write_env(env)
+    elif not in_keychain:
         raise HTTPException(status_code=404, detail="Key not found")
-    del env[key]
-    _write_env(env)
     return {"deleted": key}
 
 

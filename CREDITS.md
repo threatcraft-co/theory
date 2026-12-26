@@ -77,6 +77,7 @@ All articles are fetched from their original sources and attributed by name and 
 | [Rich](https://github.com/Textualize/rich) | Will McGugan / Textualize | MIT | Terminal dossier rendering |
 | [requests](https://github.com/psf/requests) | Kenneth Reitz / PSF | Apache 2.0 | HTTP feed fetching |
 | [python-dotenv](https://github.com/theskumar/python-dotenv) | Saurabh Kumar | BSD-3-Clause | `.env` configuration loading |
+| [keyring](https://github.com/jaraco/keyring) | Jason R. Coombs | MIT | API keys in the system keychain |
 | [PyYAML](https://github.com/yaml/pyyaml) | Kirill Simonov | MIT | `feeds.yaml` / `actors.yaml` parsing |
 | [stix2](https://github.com/oasis-open/csdl-stix-python) | OASIS Open | BSD-3-Clause | STIX 2.1 export |
 | [feedparser](https://github.com/kurtmckee/feedparser) | Kurt McKee et al. | BSD-2-Clause | RSS/Atom vendor feed parsing |
