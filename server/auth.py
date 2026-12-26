@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from server import public
 from theory.accounts import LIFETIME_SECONDS, ROLES, AccountError, Accounts, Throttle, User, allows
 
 # Regenerated per process. The page reads it from the URL fragment and sends
@@ -89,13 +90,19 @@ class ApiGuard(BaseHTTPMiddleware):
             if media_type != "application/json":
                 return JSONResponse({"detail": "expected application/json"}, status_code=415)
 
-        return await call_next(request)
+        response = await call_next(request)
+        # Caches in front of THEORY keep some file types, CSV included, unless told not to.
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
 
 def _identify(request: Request) -> tuple[bool, User | None]:
     store = accounts()
     if store.enabled():
         return True, store.session(request.cookies.get(COOKIE, ""))
+    if public.is_public(request.headers):
+        # Checked at start too. The link's token must never work from the internet.
+        return True, None
     # The query parameter is for EventSource, which cannot set headers.
     token = request.headers.get("x-theory-token") or request.query_params.get("token", "")
     return False, LOCAL_USER if secrets.compare_digest(token.encode(), SESSION_TOKEN.encode()) else None

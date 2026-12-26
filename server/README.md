@@ -85,6 +85,14 @@ theory serve --no-open           # skip browser auto-open
 
 **Local only.** The server binds to `127.0.0.1` by default. Nothing leaves your machine except API calls to the intelligence sources you enable.
 
+**A public address, through Cloudflare Tunnel.** `theory serve --public-url https://theory.example.com` accepts requests for that one address as well. The server still listens only on `127.0.0.1`, where `cloudflared` reaches it, and it refuses to start unless sign-in is on.
+
+1. Put a Cloudflare Access application in front of the address first, limited to the people you name.
+2. Point the tunnel's route at `http://127.0.0.1:8088`, and turn on "Protect with Access" for it, so `cloudflared` refuses anything that did not pass Access. THEORY does not check the Access token itself.
+3. Leave the tunnel's HTTP Host Header setting empty. THEORY needs to see the public name.
+
+Use a named tunnel. Quick tunnels do not carry live progress.
+
 **Sign-in and roles.** `auth.py` decides who is asking and what they may do. A new API route is refused until it has an entry in `PERMISSIONS` there. Accounts are stored by `theory/accounts.py`.
 
 **Settings never expose keys.** API keys are stored in the system keychain (or `.env` where there is none) and managed via `/api/settings`, but the UI only sees masked values.

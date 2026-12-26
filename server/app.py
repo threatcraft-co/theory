@@ -49,6 +49,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .auth import SESSION_TOKEN as SESSION_TOKEN, ApiGuard, authorize, json_body, record
 from .auth import router as auth_router
 from .pipeline import run_pipeline
+from .public import PublicAddress
 
 logger = logging.getLogger(__name__)
 
@@ -139,8 +140,12 @@ _SCRIPT_RE = re.compile(r"<script>(.*?)</script>", re.DOTALL)
 app.add_middleware(ApiGuard)
 app.include_router(auth_router)
 
-# Added last, so it is outermost and also covers refusals from the guards above.
+# Outside the guards, so it also covers refusals from the guards above.
 app.add_middleware(_SecurityHeaders)
+
+# Added last, so it runs first: the checks below it see the real scheme and visitor.
+app.add_middleware(PublicAddress)
+
 
 # ---------------------------------------------------------------------------
 # In-memory job registry

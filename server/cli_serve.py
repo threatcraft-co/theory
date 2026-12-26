@@ -34,6 +34,15 @@ def cmd_serve(argv: list[str]) -> None:
         ),
     )
     p.add_argument(
+        "--public-url",
+        metavar="URL",
+        help=(
+            "The one HTTPS address people reach this through, such as "
+            "https://theory.example.com on a Cloudflare Tunnel. THEORY keeps "
+            "listening only on this machine. Needs sign-in to be on."
+        ),
+    )
+    p.add_argument(
         "--port",
         type=int,
         default=8088,
@@ -64,6 +73,9 @@ def cmd_serve(argv: list[str]) -> None:
         )
         sys.exit(1)
 
+    if args.public_url:
+        _check_public(args)
+
     # Dependency check
     try:
         import uvicorn
@@ -81,6 +93,11 @@ def cmd_serve(argv: list[str]) -> None:
     print("\n  THEORY web UI")
     if accounts().enabled():
         print(f"  {url}")
+        if args.public_url:
+            from server import app, public
+
+            public.allow(args.public_url, app.ALLOWED_HOSTS)
+            print(f"  https://{args.public_url}/  (through your tunnel)")
         print("\n  Sign in with your account. Manage accounts with: theory users\n")
     else:
         # The page reads this token from the URL fragment and echoes it in
@@ -110,4 +127,31 @@ def cmd_serve(argv: list[str]) -> None:
         reload=args.reload,
         log_level="info",
         access_log=False,
+        # server/public.py decides what to believe about who is asking. By default
+        # uvicorn believes X-Forwarded-For from any program on this machine.
+        proxy_headers=False,
     )
+
+
+def _check_public(args: argparse.Namespace) -> None:
+    """Refuse a public address that would not be safe. Leaves the bare host name in args."""
+    from server.public import parse
+    from theory.accounts import Accounts
+
+    problem = None
+    try:
+        args.public_url = parse(args.public_url)
+    except ValueError as exc:
+        problem = str(exc)
+    if problem is None and args.host not in {"127.0.0.1", "localhost", "::1"}:
+        problem = "--public-url works only while THEORY listens on this machine. Leave out --host."
+    if problem is None and args.reload:
+        problem = "--public-url cannot be used with --reload."
+    if problem is None and not Accounts().enabled():
+        problem = (
+            "Turn on sign-in before giving THEORY a public address. Add yourself, with your\n"
+            "  own name in place of priya:\n\n    theory users add priya --role admin"
+        )
+    if problem:
+        print(f"\n  {problem}\n")
+        sys.exit(1)
