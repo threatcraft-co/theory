@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `theory serve` can require sign-in, with Admin, Analyst and Viewer roles. `theory users add NAME
   --role admin` turns it on. Admins manage people and see recent activity on the Settings page.
   Without accounts it works as before.
+- `theory serve --public-url https://theory.example.com` accepts requests for one HTTPS address, for
+  use behind a Cloudflare Tunnel. THEORY still listens only on this machine, and sign-in must be on.
 - `theory test-rules PATH` runs Sigma rules against SigmaHQ's recorded attack logs, offline.
 - `theory coverage --actor NAME [--rules PATH]` separates techniques with a rule that fired on a
   recorded attack from techniques where a rule merely exists, and suggests proven public rules.
@@ -32,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The README's install steps and CI now use the lock files.
 - The web server accepts requests only from its own page. It used to accept any page served from
   this machine, on any port. Every API route now needs a declared permission, or it is refused.
+- API responses are marked `no-store`, so a cache in front of THEORY never keeps a dossier.
+- The limit on wrong passwords no longer believes an `X-Forwarded-For` header from another program.
 - API keys are kept in the system keychain. `theory keys set NAME` saves one, `theory keys import`
   moves existing keys out of `.env`, and the web UI's Settings page saves there too. `.env` still
   works. Keys in `.env` are no longer passed on to programs THEORY starts.
