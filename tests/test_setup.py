@@ -13,6 +13,7 @@ import pytest
 
 from theory import bundles, keys, setup_cli
 from theory._net import DownloadError
+from theory.sources import SOURCES
 
 REPO = Path(__file__).resolve().parent.parent
 SECRET = "k3y-that-must-never-be-printed"
@@ -167,7 +168,8 @@ def test_stopping_half_way_keeps_what_was_done(clone, saved, data, person, monke
 
 
 def test_every_known_key_is_explained():
-    assert {info.name for info in setup_cli.KEYS} == set(keys.KNOWN)
+    unused = {s.key_env for s in SOURCES if s.unavailable}      # not worth asking anyone for
+    assert {info.name for info in setup_cli.KEYS} == set(keys.KNOWN) - unused
     assert all(info.url.startswith("https://") for info in setup_cli.KEYS)
 
 

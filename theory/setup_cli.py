@@ -51,8 +51,6 @@ KEYS = (
             "https://www.abuseipdb.com/account/api"),
     KeyInfo("GREYNOISE_API_KEY", "whether an IP address scans the whole internet or picked its target",
             "free, 50 lookups a week, needs a business email address", "https://www.greynoise.io/plans"),
-    KeyInfo("VULDB_API_KEY", "which vulnerabilities an actor uses", "free, a few lookups a day",
-            "https://vuldb.com/?register"),
     KeyInfo("NVD_API_KEY", "faster vulnerability scores, which also work without a key", "free",
             "https://nvd.nist.gov/developers/request-an-api-key"),
     KeyInfo("URLSCAN_API_KEY", "more urlscan.io lookups, which also work without a key", "free",
@@ -359,7 +357,7 @@ def _summary(report: Report) -> None:
     has_ai = load_provider() is not None
     ready = [
         s for s in SOURCES
-        if data.get(s.key, True)
+        if data.get(s.key, True) and not s.unavailable
         and (not s.key_required or keys.get(s.key_env))
         and (s.key != "vendor" or has_ai)
     ]

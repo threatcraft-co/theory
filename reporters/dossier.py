@@ -12,7 +12,7 @@ Sections rendered:
   - Associated Malware / Tools
   - Campaigns
   - Targeted Sectors           [CISA Phase 3]
-  - Known Exploited CVEs       [CISA Phase 3]
+  - Vulnerabilities            [CISA Phase 3]
   - CISA Advisories            [CISA Phase 3]
 """
 
@@ -24,6 +24,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from reporters.common import (
+    CVE_COLUMNS, CVE_TITLE, NO_GUIDANCE, cve_row, guidance, indicator_counts, period, source_rows, unused_note,
+)
 from reporters.evidence import evidence_markdown, markdown, removed_note
 
 logger = logging.getLogger(__name__)
@@ -230,6 +233,17 @@ class DossierReporter:
         meta.add_row("Also Known As", aliases)
         console.print(meta)
 
+        if rows := source_rows(profile):
+            colours = {"Used": "green", "Failed": "red", "Skipped": "yellow"}
+            console.print()
+            console.print("[bold]Source Results[/]")
+            results = Table("Source", "Result", "Detail", box=rich_box.SIMPLE_HEAD, header_style="bold magenta")
+            for name, status, detail in rows:
+                results.add_row(name, Text(status, style=colours.get(status, "dim")), Text(detail))
+            console.print(results)
+            if note := unused_note(profile):
+                console.print(Text(f"  {note}", style="dim"))
+
         # Actor overview — LLM synopsis takes priority over raw MITRE description
         overview = profile.get("actor_overview", "")
         if overview:
@@ -255,15 +269,15 @@ class DossierReporter:
             for t in sorted(techniques, key=lambda x: x.get("technique_id", "")):
                 conf     = t.get("confidence", "low").upper()
                 conf_fmt = {"HIGH": "[green]HIGH[/]", "MEDIUM": "[yellow]MED[/]", "LOW": "[red]LOW[/]"}.get(conf, conf)
-                det      = t.get("detection", "")
+                det      = guidance(t)
                 ttp.add_row(
                     t.get("technique_id", ""),
                     t.get("tactic", ""),
                     t.get("technique_name", ""),
                     conf_fmt,
-                    textwrap.shorten(det, 60, placeholder="…") if det else "—",
+                    Text(textwrap.shorten(det, 60, placeholder="…") if det else NO_GUIDANCE),
                 )
-                if det:
+                if t.get("detection"):
                     detections.append(t)
             console.print(ttp)
 
@@ -314,7 +328,7 @@ class DossierReporter:
             mw = Table("Name", "Type", box=rich_box.SIMPLE_HEAD,
                        header_style="bold magenta", show_lines=False)
             for m in malware:
-                mw.add_row(m.get("name",""), m.get("type",""))
+                mw.add_row(Text(m.get("name", "")), m.get("type", ""))
             console.print(mw)
 
             # Full descriptions below the table
@@ -323,25 +337,18 @@ class DossierReporter:
                 if not desc:
                     continue
                 name = m.get("name", "")
-                console.print(f"  [bold cyan]{name}[/]")
+                console.print(Text(f"  {name}", style="bold cyan"))
                 wrapped = textwrap.fill(desc, width=88,
                                         initial_indent="    ",
                                         subsequent_indent="    ")
-                console.print(f"[dim]{wrapped}[/dim]")
+                console.print(Text(wrapped, style="dim"))
                 console.print()
 
         # IOCs
         indicators = profile.get("indicators", [])
         if indicators:
             console.print()
-            tf_count = profile.get("threatfox_ioc_count", 0)
-            otx_count = len(indicators) - tf_count
-            title_parts = []
-            if otx_count > 0:
-                title_parts.append(f"OTX: {otx_count}")
-            if tf_count > 0:
-                title_parts.append(f"ThreatFox: {tf_count}")
-            ioc_title = f"[bold]Indicators of Compromise[/] [dim]({', '.join(title_parts)})[/]"
+            ioc_title = f"[bold]Indicators of Compromise[/] [dim]({indicator_counts(indicators)})[/]"
             console.print(ioc_title)
 
             ioc_table = Table(
@@ -403,12 +410,10 @@ class DossierReporter:
         cves = profile.get("cves", [])
         if cves:
             console.print()
-            console.print("[bold]Known Exploited CVEs (CISA KEV)[/]")
-            ct = Table("CVE ID", "Product", "Vendor", "Date Added",
-                       box=rich_box.SIMPLE_HEAD, header_style="bold magenta")
+            console.print(f"[bold]{CVE_TITLE}[/]")
+            ct = Table(*CVE_COLUMNS, box=rich_box.SIMPLE_HEAD, header_style="bold magenta")
             for c in cves:
-                ct.add_row(c.get("cve_id",""), c.get("product",""),
-                           c.get("vendor",""), c.get("date_added",""))
+                ct.add_row(*(Text(value) for value in cve_row(c)))
             console.print(ct)
 
         # Advisories
@@ -473,16 +478,13 @@ class DossierReporter:
             console.print()
             console.print("[bold]Campaigns[/]")
             for c in campaigns:
-                period = ""
-                if c.get("first_seen") or c.get("last_seen"):
-                    period = f"  {c.get('first_seen','?')} – {c.get('last_seen','?')}"
-                console.print(f"  • [cyan]{c['name']}[/]{period}")
+                console.print(Text.assemble("  • ", (c["name"], "cyan"), f"  {period(c)}"))
                 if c.get("description"):
                     # Wrap description nicely in terminal
                     wrapped = textwrap.fill(c["description"], width=90,
                                            initial_indent="    ",
                                            subsequent_indent="    ")
-                    console.print(f"[dim]{wrapped}[/dim]")
+                    console.print(Text(wrapped, style="dim"))
                 if c.get("url"):
                     console.print(f"    [dim]{c['url']}[/dim]")
 
@@ -550,13 +552,25 @@ class DossierReporter:
             a(desc)
             a("")
 
+        if rows := source_rows(profile):
+            a("## Source Results")
+            a("")
+            a("| Source | Result | Detail |")
+            a("|---|---|---|")
+            for name, status, detail in rows:
+                a(f"| {name} | {status} | {markdown(detail)} |")
+            a("")
+            if note := unused_note(profile):
+                a(note)
+                a("")
+
         if techs:
             a("## TTP Table")
             a("")
-            a("| Technique ID | Tactic | Name | Confidence |")
-            a("|---|---|---|---|")
+            a("| Technique ID | Tactic | Name | Confidence | Detection Guidance |")
+            a("|---|---|---|---|---|")
             for t in sorted(techs, key=lambda x: x.get("technique_id", "")):
-                a(f"| {t.get('technique_id','')} | {t.get('tactic','')} | {t.get('technique_name','')} | {t.get('confidence','low').upper()} |")
+                a(f"| {t.get('technique_id','')} | {t.get('tactic','')} | {t.get('technique_name','')} | {t.get('confidence','low').upper()} | {markdown(guidance(t)) or NO_GUIDANCE} |")
             a("")
 
             detections = [t for t in techs if t.get("sigma_rules") or t.get("detection")]
@@ -589,14 +603,7 @@ class DossierReporter:
 
         indicators = profile.get("indicators", [])
         if indicators:
-            tf_count  = profile.get("threatfox_ioc_count", 0)
-            otx_count = len(indicators) - tf_count
-            src_note  = []
-            if otx_count > 0:
-                src_note.append(f"OTX: {otx_count}")
-            if tf_count > 0:
-                src_note.append(f"ThreatFox: {tf_count}")
-            a(f"## Indicators of Compromise ({', '.join(src_note)})")
+            a(f"## Indicators of Compromise ({indicator_counts(indicators)})")
             a("")
             a("| Type | Value | Confidence | Threat Type | Malware Family | First Seen |")
             a("|---|---|---|---|---|---|")
@@ -652,12 +659,12 @@ class DossierReporter:
             a("")
 
         if cves:
-            a("## Known Exploited CVEs (CISA KEV)")
+            a(f"## {CVE_TITLE}")
             a("")
-            a("| CVE ID | Product | Vendor | Date Added |")
-            a("|---|---|---|---|")
+            a(f"| {' | '.join(CVE_COLUMNS)} |")
+            a("|---" * len(CVE_COLUMNS) + "|")
             for c in cves:
-                a(f"| {c.get('cve_id','')} | {c.get('product','')} | {c.get('vendor','')} | {c.get('date_added','')} |")
+                a(f"| {' | '.join(markdown(value) for value in cve_row(c))} |")
             a("")
 
         if advisories:
@@ -677,6 +684,17 @@ class DossierReporter:
                 desc_short = textwrap.shorten(m.get("description",""), 120, placeholder="…")
                 a(f"| {m.get('name','')} | {m.get('type','')} | {desc_short} |")
             a("")
+
+            # Full descriptions below the table for any malware with descriptions
+            detailed = [m for m in malware if m.get("description","").strip()]
+            if detailed:
+                a("### Malware Details")
+                a("")
+                for m in detailed:
+                    a(f"**{m.get('name','')}** ({m.get('type','unknown')})")
+                    a("")
+                    a(m["description"].strip())
+                    a("")
 
         vendor_intel = profile.get("vendor_intel", [])
         if vendor_intel:
@@ -702,28 +720,14 @@ class DossierReporter:
                 for line in evidence_markdown(item.get("claims", []), item.get("dropped_claims", 0)):
                     a(line)
             a("")
-            # Full descriptions below the table for any malware with descriptions
-            detailed = [m for m in malware if m.get("description","").strip()]
-            if detailed:
-                a("### Malware Details")
-                a("")
-                for m in detailed:
-                    a(f"**{m.get('name','')}** ({m.get('type','unknown')})")
-                    a("")
-                    a(m["description"].strip())
-                    a("")
-            a("")
 
         if camps:
             a("## Campaigns")
             a("")
             for c in camps:
-                period = (
-                    f" ({c.get('first_seen','?')} – {c.get('last_seen','?')})"
-                    if c.get("first_seen") or c.get("last_seen") else ""
-                )
+                when = f" ({period(c)})" if period(c) else ""
                 url_md = f" — [ATT&CK]({c['url']})" if c.get("url") else ""
-                a(f"### {c['name']}{period}{url_md}")
+                a(f"### {c['name']}{when}{url_md}")
                 a("")
                 if c.get("description"):
                     a(c["description"].strip())

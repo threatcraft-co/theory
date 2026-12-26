@@ -190,7 +190,12 @@ def run_pipeline(
     elapsed_ms = int((time.monotonic() - t_start) * 1000)
 
     from theory.bundles import attack_missing
+    from theory.source_status import problems
     warning = attack_missing() if "mitre" in sources else ""
+    # In the banner too, so that nobody takes a thin dossier for a complete one.
+    warning = " ".join(filter(None, [warning, *(
+        f"{line}." for line in problems((profile or {}).get("source_status") or [])
+    )]))
 
     if profile is None:
         callback("error", {

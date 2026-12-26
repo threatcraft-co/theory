@@ -199,7 +199,7 @@ def _merge_techniques(results: list[dict]) -> list[dict]:
                 existing = by_id[tid]
                 if tech_source not in existing["_sources"]:
                     existing["_sources"].append(tech_source)
-                for field in ("description", "detection", "name", "tactic"):
+                for field in ("description", "detection", "detection_guidance", "name", "tactic"):
                     if not existing.get(field) and tech.get(field):
                         existing[field] = tech[field]
                 # Merge detection_recs
@@ -241,7 +241,7 @@ def _merge_indicators(results: list[dict]) -> list[dict]:
 
 def _merge_malware(results: list[dict]) -> list[dict]:
     seen: dict[str, dict] = {}
-    for r in results:
+    for r in _by_source_priority(results):       # ATT&CK first: it tells tools from malware
         for m in r.get("malware", []):
             name = (m.get("name") or "").lower().strip()
             if not name:

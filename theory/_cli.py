@@ -1274,6 +1274,18 @@ def run(
     enrich_sources   = [s for s in sources if s in ENRICHMENT_SOURCES]
     raw_records: list[dict] = []
 
+    from theory.source_status import RunLog, problems
+    log = RunLog()
+
+    def _query(source_key: str) -> None:
+        if not log.can_run(source_key):
+            return
+        with log.collecting(source_key) as found:
+            record = _collect_and_map(actor, source_key)
+            if record:
+                found.append(record)
+        raw_records.extend(found)
+
     if progress:
         with progress:
             task = progress.add_task(
@@ -1282,18 +1294,16 @@ def run(
             )
             for source_key in collect_sources:
                 progress.update(task, description=f"Querying [cyan]{source_key}[/]…")
-                record = _collect_and_map(actor, source_key)
-                if record:
-                    raw_records.append(record)
+                _query(source_key)
                 progress.advance(task)
     else:
         for source_key in collect_sources:
-            record = _collect_and_map(actor, source_key)
-            if record:
-                raw_records.append(record)
+            _query(source_key)
 
     if not raw_records:
         print(f"\n[theory] No data found for actor: {actor!r}", file=sys.stderr)
+        for line in problems(log.entries):
+            print(f"[theory] {line}", file=sys.stderr)
         try:
             from collectors.cisa_advisories import suggest_similar
             suggestions = suggest_similar(actor)
@@ -1330,34 +1340,36 @@ def run(
     # Gate on the user's requested sources, not collect_sources: KEV is an
     # enricher (it has no actor dimension of its own), so it never appears
     # in the collection list.
-    if "cisa_kev" in sources and profile.get("cves"):
-        try:
-            from collectors.cisa_kev import enrich_profile_with_kev
-            profile = enrich_profile_with_kev(profile)
-            logger.info(
-                "KEV enrichment: %d/%d CVEs confirmed, %d ransomware-flagged",
-                profile.get("kev_confirmed_count", 0),
-                len(profile.get("cves", [])),
-                profile.get("kev_ransomware_count", 0),
-            )
-        except Exception as exc:
-            logger.warning("CISA KEV enrichment failed: %s", exc)
+    if "cisa_kev" in sources:
+        with log.enriching("cisa_kev", profile):
+            try:
+                from collectors.cisa_kev import enrich_profile_with_kev
+                profile = enrich_profile_with_kev(profile)
+                logger.info(
+                    "KEV enrichment: %d/%d CVEs confirmed, %d ransomware-flagged",
+                    profile.get("kev_confirmed_count", 0),
+                    len(profile.get("cves", [])),
+                    profile.get("kev_ransomware_count", 0),
+                )
+            except Exception as exc:
+                logger.error("CISA KEV enrichment failed: %s", exc)
 
     # ── NVD cross-reference ───────────────────────────────────────────
     # If nvd was in the sources list, enrich all CVEs (regardless of
     # which source reported them) with CVSS scores/vectors, CWE
     # classification, and reference links from the NVD API.
-    if "nvd" in sources and profile.get("cves"):
-        try:
-            from collectors.nvd import enrich_profile_with_nvd
-            profile = enrich_profile_with_nvd(profile)
-            logger.info(
-                "NVD enrichment: %d/%d CVEs enriched with CVSS/CWE detail",
-                profile.get("nvd_enriched_count", 0),
-                len(profile.get("cves", [])),
-            )
-        except Exception as exc:
-            logger.warning("NVD enrichment failed: %s", exc)
+    if "nvd" in sources:
+        with log.enriching("nvd", profile):
+            try:
+                from collectors.nvd import enrich_profile_with_nvd
+                profile = enrich_profile_with_nvd(profile)
+                logger.info(
+                    "NVD enrichment: %d/%d CVEs enriched with CVSS/CWE detail",
+                    profile.get("nvd_enriched_count", 0),
+                    len(profile.get("cves", [])),
+                )
+            except Exception as exc:
+                logger.error("NVD enrichment failed: %s", exc)
 
     # Deterministic source list. Previously built from a set(), so the
     # order of sources_cited changed between runs on identical input.
@@ -1365,20 +1377,24 @@ def run(
 
     # ── 4. Enrichment (Sigma + ThreatFox) ────────────────────────────
     for source_key in enrich_sources:
-        if source_key == "sigma" and progress:
-            tids = [t.get("technique_id", "") for t in (profile.get("techniques") or []) if t.get("technique_id")]
-            with progress:
-                task = progress.add_task(
-                    f"Fetching Sigma rules for [bold]{len(tids)} techniques[/]…",
-                    total=len(tids),
-                )
-                profile = _enrich_profile(
-                    profile, source_key,
-                    on_progress=lambda: progress.advance(task),
-                    **kwargs,
-                )
-        else:
-            profile = _enrich_profile(profile, source_key, **kwargs)
+        if source_key in {"cisa_kev", "nvd"} or not log.can_run(source_key):   # those two ran above
+            continue
+        with log.enriching(source_key, profile):
+            if source_key == "sigma" and progress:
+                tids = [t.get("technique_id", "") for t in (profile.get("techniques") or []) if t.get("technique_id")]
+                with progress:
+                    task = progress.add_task(
+                        f"Fetching Sigma rules for [bold]{len(tids)} techniques[/]…",
+                        total=len(tids),
+                    )
+                    _enrich_profile(
+                        profile, source_key,
+                        on_progress=lambda: progress.advance(task),
+                        **kwargs,
+                    )
+            else:
+                _enrich_profile(profile, source_key, **kwargs)
+    profile["source_status"] = log.entries
 
     # ── 5. LLM Actor Overview ────────────────────────────────────────
     # Generate a synthesized actor synopsis using the full profile.

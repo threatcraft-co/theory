@@ -97,7 +97,7 @@ theory ask "what do we know about APT28's malware?"
 | `vendor` | Vendor research blogs, LLM-synthesised (requires an LLM provider) | LLM provider | 7 days per article |
 | `cisa_kev` | CISA KEV — flags profile CVEs as confirmed-exploited, adds ransomware use | None | 24 hours |
 | `nvd` | NIST NVD — CVSS scores/vectors, CWE classification for profile CVEs | `NVD_API_KEY` (optional) | 30 days per CVE |
-| `vuldb` | VulDB actor-CVE correlation and exploit intelligence (free tier) | `VULDB_API_KEY` | 7 days |
+| `vuldb` | VulDB actor-CVE correlation (not connected yet) | `VULDB_API_KEY` | 7 days |
 | `sigma` | SigmaHQ detection rules mapped to ATT&CK techniques (free, local clone) | `GITHUB_TOKEN` (optional) | 7 days |
 | `yara` | YARA rules matched to malware families (free, local clone) | None | 7 days |
 | `threatfox` | ThreatFox IOCs by malware family (free, requires an abuse.ch key) | `ABUSECH_API_KEY` | 24 hours |

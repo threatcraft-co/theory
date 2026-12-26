@@ -14,6 +14,7 @@ To pre-populate the local bundle:
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -43,12 +44,9 @@ BUNDLE_PATH = cache_path("enterprise-attack.json")
 MAX_RETRIES = 2
 RETRY_DELAY = 3
 
-# CVE identifier pattern for extraction from technique/software/campaign
-# descriptions. MITRE ATT&CK descriptions frequently reference CVEs when
-# discussing specific exploited vulnerabilities. Extracting these into a
-# structured cves array enables CISA KEV cross-referencing and future
-# CVE-based reverse lookups.
 _CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}", re.IGNORECASE)
+# "(Citation: Name)", where the name can hold brackets of its own.
+_CITATION_RE = re.compile(r"\(Citation:[^()]*(?:\([^()]*\)[^()]*)*\)")
 
 # ---------------------------------------------------------------------------
 # Known first-seen dates and motivations per group (supplements STIX data)
@@ -85,7 +83,7 @@ class MitreAttackCollector(BaseCollector):
 
         actor_obj = self._resolve_actor(client, actor_name)
         if actor_obj is None:
-            logger.warning("Actor %r not found in MITRE ATT&CK.", actor_name)
+            logger.info("Actor %r not found in MITRE ATT&CK.", actor_name)
             return None
 
         logger.info("Resolved: %s (%s)", actor_obj.name, actor_obj.id)
@@ -241,17 +239,20 @@ class MitreAttackCollector(BaseCollector):
                     detection = str(val)
                     break
 
-            full_description = getattr(t, "description", "") or ""
+            # What ATT&CK says this actor did with it, unlike the description,
+            # which is about the technique in general.
+            relationship = entry.get("relationship") if isinstance(entry, dict) else None
+            find_guidance = getattr(client, "get_detection_guidance", None)
             results.append({
                 "technique_id":     tid,
                 "technique_name":   getattr(t, "name", "") or "",
                 "tactic":           (MitreAttackCollector._extract_tactics(t) or [""])[0],
                 "tactics":          MitreAttackCollector._extract_tactics(t),
-                "description":      _truncate(full_description, 800),
-                # Preserved for CVE extraction (stripped after _build_schema)
-                "_full_description": full_description,
-                "_full_detection":  detection,
-                "detection":        _truncate(detection, 600),
+                "description":      _truncate(_plain_text(getattr(t, "description", "") or ""), 800),
+                # Kept for CVE extraction (stripped after _build_schema)
+                "_actor_use":       getattr(relationship, "description", "") or "",
+                "detection":        _truncate(_plain_text(detection), 600),
+                "detection_guidance": _truncate(_plain_text(find_guidance(t)), 600) if find_guidance else "",
                 "sources":          [SOURCE_ID],
             })
         return results
@@ -266,11 +267,13 @@ class MitreAttackCollector(BaseCollector):
             if not name:
                 continue
             desc = getattr(sw, "description", "") or ""
+            relationship = entry.get("relationship") if isinstance(entry, dict) else None
             results.append({
                 "name":              name,
-                "type":              (getattr(sw, "labels", None) or ["malware"])[0],
-                "description":       _strip_markdown_links(desc),
-                "_full_description": desc,
+                # ATT&CK keeps public and built-in tools apart from malware.
+                "type":              "tool" if getattr(sw, "type", "") == "tool" else "malware",
+                "description":       _plain_text(desc),
+                "_actor_use":        getattr(relationship, "description", "") or "",
             })
         return results
 
@@ -289,7 +292,7 @@ class MitreAttackCollector(BaseCollector):
             desc = getattr(c, "description", "") or ""
             results.append({
                 "name":              name,
-                "description":       _strip_markdown_links(desc),
+                "description":       _plain_text(desc),
                 "_full_description": desc,
                 "url":               _campaign_url(c),
                 "first_seen":        getattr(c, "first_seen", None),
@@ -310,11 +313,7 @@ class MitreAttackCollector(BaseCollector):
         # Pull enriched metadata from the supplement table if available
         meta       = _GROUP_METADATA.get(gid, {})
 
-        # Extract CVEs referenced across the actor's descriptions.
-        # Pulls from: actor description, technique descriptions/detection,
-        # malware descriptions, campaign descriptions. Populates the
-        # profile's cves array so CISA KEV enrichment has something to
-        # cross-reference.
+        # CVEs that ATT&CK says this actor used.
         cves = self._extract_cves(
             actor_desc=getattr(actor_obj, "description", "") or "",
             techniques=techniques,
@@ -325,10 +324,9 @@ class MitreAttackCollector(BaseCollector):
         # Strip internal full-text fields used only for CVE extraction.
         # These would bloat the output profile and confuse reporters.
         for t in techniques:
-            t.pop("_full_description", None)
-            t.pop("_full_detection", None)
+            t.pop("_actor_use", None)
         for m in malware:
-            m.pop("_full_description", None)
+            m.pop("_actor_use", None)
         for c in campaigns:
             c.pop("_full_description", None)
 
@@ -336,7 +334,7 @@ class MitreAttackCollector(BaseCollector):
             "actor_name":  actor_name,
             "source_id":   SOURCE_ID,
             "aliases":     aliases,
-            "description": _truncate(_strip_markdown_links(
+            "description": _truncate(_plain_text(
                                getattr(actor_obj, "description", "") or ""), 1200),
             "origin":      meta.get("origin") or self._infer_origin(actor_obj),
             "first_seen":  meta.get("first_seen") or self._extract_first_seen(actor_obj),
@@ -358,19 +356,22 @@ class MitreAttackCollector(BaseCollector):
         malware: list[dict],
         campaigns: list[dict],
     ) -> list[dict]:
-        """Scan all descriptive text for CVE identifiers.
+        """CVEs in text that ATT&CK wrote about this actor.
 
-        Returns a deduplicated list of CVE entries in the schema format
-        that CISA KEV enrichment expects. Each entry tracks which context
-        the CVE was mentioned in (technique/malware/campaign/actor) so
-        downstream reporters can show provenance.
+        Descriptions of techniques and software are about anyone who uses
+        them. Reading CVEs from those blamed APT28 for Shellshock and a MySQL
+        bug, which ATT&CK only cites as examples of T1190, and missed the ones
+        it says APT28 exploited. Citations are left out for the same reason.
+
+        Each entry tracks where the CVE was mentioned (technique, malware,
+        campaign or actor) so reporters can show provenance.
         """
         found: dict[str, dict] = {}   # cve_id -> entry (dedupe by upper CVE)
 
         def _scan(text: str, context: str, ref: str = "") -> None:
             if not text:
                 return
-            for match in _CVE_RE.findall(text):
+            for match in _CVE_RE.findall(_CITATION_RE.sub("", text)):
                 cve_upper = match.upper()
                 if cve_upper in found:
                     # Append additional context to existing entry
@@ -390,16 +391,10 @@ class MitreAttackCollector(BaseCollector):
         _scan(actor_desc, "actor_description")
 
         for t in techniques or []:
-            ref = t.get("technique_id", "")
-            # Prefer full untruncated text if available
-            desc_text = t.get("_full_description") or t.get("description", "")
-            det_text  = t.get("_full_detection")   or t.get("detection", "")
-            _scan(desc_text, "technique", ref)
-            _scan(det_text, "technique_detection", ref)
+            _scan(t.get("_actor_use", ""), "technique", t.get("technique_id", ""))
 
         for m in malware or []:
-            desc_text = m.get("_full_description") or m.get("description", "")
-            _scan(desc_text, "malware", m.get("name", ""))
+            _scan(m.get("_actor_use", ""), "malware", m.get("name", ""))
 
         for c in campaigns or []:
             desc_text = c.get("_full_description") or c.get("description", "")
@@ -495,6 +490,31 @@ class _LocalBundleClient:
         self._rels: dict[str, list[_Obj]] = {}
         for r in self._by_type.get("relationship", []):
             self._rels.setdefault(r.source_ref, []).append(r)
+        # technique id -> its detection strategies
+        self._detected_by: dict[str, list[_Obj]] = {}
+        for r in self._by_type.get("relationship", []):
+            strategy = self._by_id.get(r.source_ref)
+            if r.relationship_type == "detects" and strategy and strategy.type == "x-mitre-detection-strategy":
+                self._detected_by.setdefault(r.target_ref, []).append(strategy)
+
+    def get_detection_guidance(self, technique) -> str:
+        """How ATT&CK says to detect a technique.
+
+        ATT&CK 18 moved this out of the technique, into detection strategies
+        with one analytic per platform.
+        """
+        parts = []
+        for strategy in self._detected_by.get(technique.id, []):
+            if strategy.get("revoked") or strategy.get("x_mitre_deprecated"):
+                continue
+            parts.append(f"{strategy.name}.")
+            for ref in strategy.get("x_mitre_analytic_refs") or []:
+                analytic = self._by_id.get(ref)
+                if analytic and analytic.get("description"):
+                    platforms = ", ".join(analytic.get("x_mitre_platforms") or [])
+                    text = analytic.description
+                    parts.append(f"{platforms}: {text}" if platforms and platforms != "PRE" else text)
+        return " ".join(parts)
 
     def get_groups(self) -> list:
         return self._by_type.get("intrusion-set", [])
@@ -569,6 +589,14 @@ def _campaign_url(campaign_obj) -> str:
 
 def _truncate(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit].rstrip() + "…"
+
+
+def _plain_text(text: str) -> str:
+    """ATT&CK's text without its links, citations and HTML tags."""
+    text = _strip_markdown_links(_CITATION_RE.sub("", html.unescape(text)))
+    text = re.sub(r"</?(?:code|br|b|i|em|strong|p|ul|li)\s*/?>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"[ \t]+", " ", text)
+    return re.sub(r" +([.,;])", r"\1", text).strip()
 
 
 def _strip_markdown_links(text: str) -> str:

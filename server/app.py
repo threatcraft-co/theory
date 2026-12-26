@@ -298,8 +298,9 @@ def _load_sources() -> list[dict[str, Any]]:
     personal, shodan_internetdb and urlscan_io were all missing, so they
     could not be selected from the web UI at all.
     """
-    from theory.sources import SOURCES
+    from theory.sources import SOURCES, suggested_sources
 
+    suggested = suggested_sources()
     label_overrides = {
         "mitre": "MITRE ATT&CK", "cisa": "CISA Advisories", "cisa_kev": "CISA KEV",
         "misp_galaxy": "MISP Galaxy", "otx": "AlienVault OTX", "circl_misp": "CIRCL MISP",
@@ -321,7 +322,7 @@ def _load_sources() -> list[dict[str, Any]]:
             "auth":        spec.auth,
             "cache":       spec.cache,
             "default":     spec.default,
-            "enabled":     spec.default,
+            "enabled":     spec.key in suggested,
         }
         for spec in SOURCES
     ]

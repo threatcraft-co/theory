@@ -371,7 +371,7 @@ class CisaAdvisoriesCollector(BaseCollector):
                 if advisories:
                     break
             except Exception as exc:
-                logger.debug("Advisory feed %s failed: %s", url, exc)
+                logger.warning("CISA advisory feed failed: %s", exc)
 
         logger.info("CISA advisories: %d matched", len(advisories))
         return advisories

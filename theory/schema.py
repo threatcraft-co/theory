@@ -134,6 +134,7 @@ SECTOR_NORMALIZATION: dict = {
     "health": "Healthcare", "healthcare": "Healthcare", "medical": "Healthcare",
     "hospital": "Healthcare", "pharma": "Healthcare", "pharmaceutical": "Healthcare",
     "gov": "Government", "government": "Government", "public sector": "Government",
+    "government, administration": "Government",
     "federal": "Government", "military": "Defense", "defense": "Defense", "defence": "Defense",
     "tech": "Technology", "technology": "Technology", "it": "Technology",
     "software": "Technology", "saas": "Technology",

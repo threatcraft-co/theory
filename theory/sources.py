@@ -58,6 +58,8 @@ class SourceSpec:
     cache: str = "—"
     default: bool = False
     aliases: tuple[str, ...] = ()      # alternative keys (web UI, shorthand)
+    sends_indicators: bool = False     # passes the dossier's indicators on to a third party
+    unavailable: str = ""              # why it cannot be used yet
 
     @property
     def auth(self) -> str:
@@ -120,7 +122,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         cache="24 hours",
     ),
     SourceSpec(
-        key="vendor", kind="freetext",
+        key="vendor", kind="enricher",
         impl="collectors.vendor_intel:VendorIntelCollector",
         description="Vendor research blogs, LLM-synthesised (requires an LLM provider)",
         key_env="ANTHROPIC_API_KEY / OPENAI_API_KEY / Ollama",
@@ -145,8 +147,12 @@ SOURCES: tuple[SourceSpec, ...] = (
     SourceSpec(
         key="vuldb", kind="enricher",
         impl="collectors.vuldb:VulDBCollector",
-        description="VulDB actor-CVE correlation and exploit intelligence (free tier)",
+        description="VulDB actor-CVE correlation (not connected yet)",
         key_env="VULDB_API_KEY", key_required=True, cache="7 days",
+        # The collector uses VulDB's general vulnerability search. A hit there
+        # is not evidence that the actor used the CVE, so it stays out of
+        # dossiers until it uses the threat actor API.
+        unavailable="THEORY does not use VulDB's threat actor data yet",
     ),
     SourceSpec(
         key="sigma", kind="enricher",
@@ -179,25 +185,25 @@ SOURCES: tuple[SourceSpec, ...] = (
         key_env="ABUSECH_API_KEY", key_required=True, cache="24 hours",
     ),
     SourceSpec(
-        key="greynoise", kind="enricher",
+        key="greynoise", kind="enricher", sends_indicators=True,
         impl="collectors.greynoise:GreyNoiseCollector",
         description="GreyNoise — separates targeted activity from internet background noise",
         key_env="GREYNOISE_API_KEY", key_required=True, cache="7 days",
     ),
     SourceSpec(
-        key="abuseipdb", kind="enricher",
+        key="abuseipdb", kind="enricher", sends_indicators=True,
         impl="collectors.abuseipdb:AbuseIPDBCollector",
         description="AbuseIPDB community IP reputation scores",
         key_env="ABUSEIPDB_API_KEY", key_required=True, cache="3 days",
     ),
     SourceSpec(
-        key="shodan_internetdb", kind="enricher",
+        key="shodan_internetdb", kind="enricher", sends_indicators=True,
         impl="collectors.shodan_internetdb:ShodanInternetDBCollector",
         description="Shodan InternetDB — open ports, hostnames, CPEs, known CVEs on an IP (free, no auth)",
         cache="24 hours",
     ),
     SourceSpec(
-        key="urlscan_io", kind="enricher", aliases=("urlscan",),
+        key="urlscan_io", kind="enricher", sends_indicators=True, aliases=("urlscan",),
         impl="collectors.urlscan_io:URLScanIOCollector",
         description="urlscan.io public scan history for domains/URLs (free, no auth)",
         key_env="URLSCAN_API_KEY", cache="24 hours",
@@ -211,6 +217,30 @@ for _spec in SOURCES:
         BY_KEY[_alias] = _spec
 
 DEFAULT_SOURCES: tuple[str, ...] = tuple(s.key for s in SOURCES if s.default)
+
+
+def suggested_sources() -> set[str]:
+    """What the web page selects at first: the defaults, plus what this person set up.
+
+    A saved key or a downloaded rule library says that they want the source.
+    Sources that pass indicators on to a third party are left for them to
+    choose, and so is `vendor`, which can cost money.
+    """
+    from theory import keys
+    from theory.paths import cache_path
+
+    chosen = set(DEFAULT_SOURCES)
+    for spec in SOURCES:
+        if spec.unavailable or spec.sends_indicators or spec.key == "vendor":
+            continue
+        if spec.key_env and keys.is_secret(spec.key_env) and keys.get(spec.key_env):
+            chosen.add(spec.key)
+    chosen |= {key for key, folder in LOCAL_RULES.items() if cache_path(folder).is_dir()}
+    return chosen
+
+
+# Rule libraries that are searched on this machine, and where they are kept.
+LOCAL_RULES = {"sigma": "sigma-repo", "yara": "yara-rules-repo"}
 
 
 def source_keys() -> list[str]:
