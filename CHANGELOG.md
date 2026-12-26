@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `./setup.sh` installs THEORY from a fresh clone. It then runs `theory setup`, which checks
+  packages, data, settings and API keys, and offers to download or enter what is missing.
+  `--check` only reports.
 - `theory serve` can require sign-in, with Admin, Analyst and Viewer roles. `theory users add NAME
   --role admin` turns it on. Admins manage people and see recent activity on the Settings page.
   Without accounts it works as before.
@@ -58,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Without the ATT&CK data THEORY reported "attackcti not installed", which was not the problem. It
+  now names the command that downloads the data, and the web UI shows the same message.
 - Dossiers with STIX or "All Formats", the default, failed in the web UI.
 - A dossier failed, in the terminal too, when a source other than abuse.ch supplied indicators.
 - An article about two actors gave the second one the first one's cached AI summary.

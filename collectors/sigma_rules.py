@@ -73,7 +73,7 @@ class SigmaCollector:
             result = subprocess.run(
                 [
                     "git", "clone",
-                    "--depth", "1",          # shallow clone — much faster, ~150MB vs ~500MB
+                    "--depth", "1",          # shallow clone — much faster, ~65MB vs ~500MB
                     "--filter=blob:none",    # skip blobs until needed
                     "--no-tags",
                     SIGMA_REPO_URL,
@@ -284,7 +284,7 @@ class SigmaCollector:
     def _print_clone_notice() -> None:
         msg = (
             "\n  ℹ  Sigma rules: cloning SigmaHQ/sigma repository (one time only).\n"
-            "     This takes ~1-2 minutes and uses ~150MB of disk space.\n"
+            "     This takes ~1-2 minutes and uses ~65MB of disk space.\n"
             "     After this, all Sigma queries run instantly with no rate limits.\n"
             "     Location: .cache/sigma-repo/\n"
         )

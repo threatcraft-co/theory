@@ -189,10 +189,13 @@ def run_pipeline(
 
     elapsed_ms = int((time.monotonic() - t_start) * 1000)
 
+    from theory.bundles import attack_missing
+    warning = attack_missing() if "mitre" in sources else ""
+
     if profile is None:
         callback("error", {
             "step_id": "pipeline",
-            "message": f"No data found for actor: {actor}",
+            "message": f"No data found for actor: {actor}. {warning}".strip(),
         })
         return None
 
@@ -218,6 +221,7 @@ def run_pipeline(
         "output_dir": dossier_path or "",
         "total_duration_ms": elapsed_ms,
         "files": output_files,
+        "warning": warning,
     })
 
     return profile

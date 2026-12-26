@@ -18,7 +18,7 @@ ATT&CK technique ID, YARA provides file/memory-based detection
 rules matched by malware family name. Together they give the
 dossier complete detection coverage: network AND endpoint.
 
-Initial clone: ~1 minute, ~50MB disk space (one time only)
+Initial clone: ~1 minute, ~10MB disk space (one time only)
 Subsequent runs: instant (grep on local files)
 Update: theory --update-bundles (runs git pull)
 
@@ -263,7 +263,7 @@ class YaraRulesCollector:
     def _print_clone_notice() -> None:
         msg = (
             "\n  ℹ  YARA rules: cloning Yara-Rules/rules repository (one time only).\n"
-            "     This takes ~1 minute and uses ~50MB of disk space.\n"
+            "     This takes ~1 minute and uses ~10MB of disk space.\n"
             "     After this, all YARA queries run instantly offline.\n"
             "     Location: .cache/yara-rules-repo/\n"
         )

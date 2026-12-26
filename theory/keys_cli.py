@@ -13,6 +13,7 @@ import argparse
 import getpass
 import os
 import sys
+from collections.abc import Collection
 
 from theory import keys
 
@@ -42,25 +43,30 @@ def main(argv: list[str]) -> int:
 
 def _list() -> int:
     in_keychain = keys.stored()
-    in_files = _keys_in_files()
+    in_files = keys_in_files()
     print(f"\nKeychain: {keys.keychain_name() or 'none found, so keys are read from .env'}\n")
     names = sorted({*keys.KNOWN, *in_keychain, *in_files})
     width = max(map(len, names))
     for name in names:
-        places = []
-        if os.environ.get(name, "").strip():
-            places.append("environment")
-        if name in in_keychain:
-            places.append("keychain")
-        if name in in_files:
-            places.append(".env file")
-        # The first place is the one used.
+        places = places_of(name, in_keychain, in_files)
         note = f"{places[0]} (also in: {', '.join(places[1:])})" if len(places) > 1 else "".join(places)
         print(f"  {name:<{width}}  {note or '-'}")
     if in_files and keys.keychain_available():
         print("\nMove the ones in .env to the keychain with: theory keys import")
     print()
     return 0
+
+
+def places_of(name: str, in_keychain: Collection[str], in_files: Collection[str]) -> list[str]:
+    """Everywhere a key is kept. The first place is the one used."""
+    places = []
+    if os.environ.get(name, "").strip():
+        places.append("environment")
+    if name in in_keychain:
+        places.append("keychain")
+    if name in in_files:
+        places.append(".env file")
+    return places
 
 
 def _set(name: str) -> int:
@@ -71,7 +77,7 @@ def _set(name: str) -> int:
     value = getpass.getpass(f"{name}: ") if sys.stdin.isatty() else sys.stdin.readline()
     keys.store(name, value)
     print(f"Saved {name} in the {keys.keychain_name()}.")
-    if name in _keys_in_files():
+    if name in keys_in_files():
         print("An older copy is still in .env. The keychain is used first. "
               "Remove that line when you are ready.")
     return 0
@@ -111,7 +117,7 @@ def _import() -> int:
     return 0
 
 
-def _keys_in_files() -> set[str]:
+def keys_in_files() -> set[str]:
     return {
         name for path in keys.env_files()
         for name, value in keys.read_env_file(path).items() if value and value.strip() and keys.is_secret(name)
