@@ -75,18 +75,22 @@ def cmd_serve(argv: list[str]) -> None:
         )
         sys.exit(1)
 
-    # The SPA reads this token from the URL fragment and echoes it in
-    # X-Theory-Token. Fragments are never sent to a server, so it stays out
-    # of Referer headers and proxy logs.
-    from server.app import SESSION_TOKEN
+    from server.auth import SESSION_TOKEN, accounts
 
-    base = f"http://{args.host}:{args.port}"
-    url  = f"{base}/#token={SESSION_TOKEN}"
-    print(f"\n  THEORY web UI")
-    print(f"  {url}")
-    print(f"\n  This URL carries a one-session access token. The API refuses")
-    print(f"  requests without it, which is what stops a web page you visit")
-    print(f"  from driving this server.\n")
+    url = f"http://{args.host}:{args.port}/"
+    print("\n  THEORY web UI")
+    if accounts().enabled():
+        print(f"  {url}")
+        print("\n  Sign in with your account. Manage accounts with: theory users\n")
+    else:
+        # The page reads this token from the URL fragment and echoes it in
+        # X-Theory-Token. Fragments are never sent to a server, so it stays
+        # out of Referer headers and proxy logs.
+        url += f"#token={SESSION_TOKEN}"
+        print(f"  {url}")
+        print("\n  This link gives full access until you stop the server. The API refuses")
+        print("  requests without it, so a web page you visit cannot drive this server.")
+        print("  To have people sign in instead: theory users add NAME --role admin\n")
 
     if not args.no_open and not args.reload:
         import threading

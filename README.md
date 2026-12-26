@@ -375,6 +375,26 @@ Set `THEORY_LLM` in `.env` to make a choice permanent. The default is `local`: s
 
 ---
 
+### Letting a team sign in
+
+`theory serve` starts with no accounts: the link it prints gives whoever opens it full access. Add an account and everyone has to sign in instead:
+
+```bash
+theory users add ada --role admin      # the first account must be an admin
+theory users add bob --role analyst
+theory users                           # who can sign in
+```
+
+| Role | Can |
+|---|---|
+| Viewer | Read dossiers |
+| Analyst | Also create dossiers |
+| Admin | Also manage API keys, settings and people, and see the activity log |
+
+Passwords need 15 characters or more. People are signed out after 8 hours without use, and once a day regardless. Disabling someone or changing their role takes effect at once. If an admin forgets their password, run `theory users password NAME` on the machine THEORY runs on.
+
+Accounts, sessions and the activity log are in `output/theory.db`. THEORY still answers only on the machine it runs on. Opening it to a network needs HTTPS, which is planned.
+
 ### Where API keys are kept
 
 `theory keys set NAME` saves a key in the macOS Keychain, the Windows Credential Manager, or the desktop keyring on Linux. The web UI's Settings page saves keys there too.
