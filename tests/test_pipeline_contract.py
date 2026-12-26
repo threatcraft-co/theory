@@ -182,3 +182,13 @@ def test_every_format_works_outside_the_main_thread(stub_pipeline, capsys):
         for write in writers:
             pool.submit(write, profile, True).result()
     assert '"type": "bundle"' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("confidence, word", [
+    ("HIGH", "HIGH"), ("MEDIUM", "MED"), ("LOW", "LOW"), (100, "HIGH"), (75, "MED"), (10, "LOW"), (0, ""), (None, ""),
+])
+def test_dossiers_accept_both_kinds_of_confidence(confidence, word):
+    """The deduplicator gives a word and abuse.ch a number. A word used to stop the dossier."""
+    from reporters.dossier import _confidence_word
+
+    assert _confidence_word(confidence) == word

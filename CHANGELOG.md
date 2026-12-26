@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Dossiers with STIX or "All Formats", the default, failed in the web UI.
+- A dossier failed, in the terminal too, when a source other than abuse.ch supplied indicators.
 - An article about two actors gave the second one the first one's cached AI summary.
 - On wide windows the sign-in form was pushed down and its button was out of view.
 - The package's licence is declared in the current format. setuptools stops accepting the old one in

@@ -28,6 +28,15 @@ from reporters.evidence import evidence_markdown, markdown, removed_note
 
 logger = logging.getLogger(__name__)
 
+
+def _confidence_word(confidence: Any) -> str:
+    """HIGH, MED, LOW or nothing. abuse.ch gives 0-100, and the deduplicator gives a word."""
+    if isinstance(confidence, str):
+        return {"HIGH": "HIGH", "MEDIUM": "MED", "LOW": "LOW"}.get(confidence.strip().upper(), "")
+    if not confidence:
+        return ""
+    return "HIGH" if confidence >= 100 else "MED" if confidence >= 75 else "LOW"
+
 # Resolved at call time via theory.paths so THEORY_HOME and
 # installed-package use work from any working directory.
 def _output_dir() -> Path:
@@ -344,15 +353,9 @@ class DossierReporter:
                 by_type.setdefault(ioc.get("type", "unknown"), []).append(ioc)
             for ioc_type in sorted(by_type):
                 for ioc in by_type[ioc_type]:
-                    conf     = ioc.get("confidence", 0)
-                    conf_str = ""
-                    if conf:
-                        if conf == 100:
-                            conf_str = "[green]HIGH[/]"
-                        elif conf >= 75:
-                            conf_str = "[yellow]MED[/]"
-                        else:
-                            conf_str = "[red]LOW[/]"
+                    conf     = _confidence_word(ioc.get("confidence"))
+                    colour   = {"HIGH": "green", "MED": "yellow", "LOW": "red"}.get(conf)
+                    conf_str = f"[{colour}]{conf}[/]" if colour else ""
                     ioc_table.add_row(
                         ioc_type,
                         _defang(ioc_type, ioc.get("value", "")),
@@ -602,15 +605,7 @@ class DossierReporter:
                 by_type.setdefault(ioc.get("type", "unknown"), []).append(ioc)
             for ioc_type in sorted(by_type):
                 for ioc in by_type[ioc_type]:
-                    conf = ioc.get("confidence", "")
-                    if conf == 100:
-                        conf_str = "HIGH"
-                    elif conf and int(conf) >= 75:
-                        conf_str = "MED"
-                    elif conf:
-                        conf_str = "LOW"
-                    else:
-                        conf_str = ""
+                    conf_str = _confidence_word(ioc.get("confidence"))
                     a(
                         f"| {ioc_type} "
                         f"| {_defang(ioc_type, ioc.get('value',''))} "
