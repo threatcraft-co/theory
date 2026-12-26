@@ -11,9 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `theory serve` can require sign-in, with Admin, Analyst and Viewer roles. `theory users add NAME
-  --role admin` turns it on. Admins manage people and see recent activity on the Settings page.
-  Without accounts it works as before.
+- `theory serve` can require sign-in, with Admin, Analyst and Viewer roles. For example,
+  `theory users add priya --role admin` turns it on. Admins manage people and read the audit log
+  under Settings. Nobody can turn off the account they are signed in to. Without accounts it works
+  as before.
+- Accounts can be renamed, under Settings or with `theory users rename`. The audit log keeps the old
+  name beside the new one, and nobody else can take a name that was used before.
+- The web UI has a side menu, a Connectors page that shows which sources need a key, and dark, light
+  and high contrast themes. Every page has its own address, so the back button works.
 - `theory test-rules PATH` runs Sigma rules against SigmaHQ's recorded attack logs, offline.
 - `theory coverage --actor NAME [--rules PATH]` separates techniques with a rule that fired on a
   recorded attack from techniques where a rule merely exists, and suggests proven public rules.
@@ -28,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The web server accepts requests only from its own page. It used to accept any page served from
   this machine, on any port. Every API route now needs a declared permission, or it is refused.
 - API keys are kept in the system keychain. `theory keys set NAME` saves one, `theory keys import`
-  moves existing keys out of `.env`, and the web UI's Settings page saves there too. `.env` still
+  moves existing keys out of `.env`, and the web UI's Connectors page saves there too. `.env` still
   works. Keys in `.env` are no longer passed on to programs THEORY starts.
 - Every outbound request goes through `theory.safe_http`. It refuses private, loopback and
   cloud-metadata addresses (checked on the address actually connected to), refuses non-https
@@ -42,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The sign-in page has a new design with the THEORY logo, which is now in the header too.
+- The web UI has a new design throughout, starting with the sign-in page.
 - Reports no longer call a technique covered because a public rule exists. The dossier meter now
   reads "Public rules available", and the `--detection-path` report says it compares tags only.
 - Three vendor feeds that were configured as `http://` now use `https://`.

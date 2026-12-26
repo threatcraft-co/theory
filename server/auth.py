@@ -188,7 +188,7 @@ async def get_session(request: Request):
 @router.post("/login")
 async def login(request: Request, response: Response):
     if not request.state.sign_in:
-        raise HTTPException(status_code=409, detail="Sign-in is off. Add an account with: theory users add")
+        raise HTTPException(status_code=409, detail="Sign-in is off. Turn it on in a terminal, for example: theory users add priya --role admin")
     body = await json_body(request)
     name, password = _text(body, "name"), _text(body, "password")
     user = await _checked_password(request, name, password)
@@ -226,14 +226,21 @@ async def change_password(request: Request, response: Response):
 @router.get("/users")
 async def list_users():
     users = await run_in_threadpool(accounts().users)
-    return {"roles": list(ROLES), "users": [{"name": u.name, "role": u.role, "active": u.active} for u in users]}
+    seen = await run_in_threadpool(accounts().last_sign_ins)
+    return {
+        "roles": {role: sorted(permissions) for role, permissions in ROLES.items()},
+        "users": [
+            {"name": u.name, "role": u.role, "active": u.active, "last_sign_in": seen.get(u.name)}
+            for u in users
+        ],
+    }
 
 
 @router.post("/users", status_code=201)
 async def add_user(request: Request):
     if not request.state.sign_in:
         # Otherwise the caller would lock itself out halfway through.
-        raise HTTPException(status_code=409, detail="Add the first account in a terminal: theory users add NAME --role admin")
+        raise HTTPException(status_code=409, detail="Add the first account in a terminal, for example: theory users add priya --role admin")
     body = await json_body(request)
     user = await _change(
         accounts().add, _text(body, "name"), _text(body, "role"), _text(body, "password"),
@@ -246,12 +253,16 @@ async def add_user(request: Request):
 async def change_user(name: str, request: Request):
     body = await json_body(request)
     store, by = accounts(), request.state.user.name
-    if set(body) - {"role", "active", "password"} or len(body) != 1:
-        raise HTTPException(status_code=400, detail="send one of: role, active, password")
+    if set(body) - {"role", "active", "password", "name"} or len(body) != 1:
+        raise HTTPException(status_code=400, detail="send one of: name, role, active, password")
     if "role" in body:
         await _change(store.set_role, name, _text(body, "role"), by=by)
+    elif "name" in body:
+        await _change(store.rename, name, _text(body, "name"), by=by)
     elif "password" in body:
         await _change(store.set_password, name, _text(body, "password"), by=by)
+    elif body["active"] is False and name.strip().lower() == by:
+        raise HTTPException(status_code=400, detail="You cannot turn off your own account while signed in to it.")
     elif isinstance(body["active"], bool):
         await _change(store.set_active, name, body["active"], by=by)
     else:

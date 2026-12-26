@@ -1,0 +1,9 @@
+Threatcraft typeface
+Copyright Threatcraft Holdings, LLC. All rights reserved.
+
+threatcraft-medium.woff2 is included so that THEORY can show its headings in it.
+THEORY's open source licence does not cover this file. You may pass it on
+unchanged as part of THEORY. Any other use needs permission from Threatcraft
+Holdings, LLC.
+
+THEORY works without the file: headings then use Instrument Sans.

@@ -217,3 +217,49 @@ def test_users_command(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "ada  admin" in out and "bob  analyst  disabled" in out
     assert run("password", "nobody") == 2
+    assert run("rename", "bob", "bobby") == 0
+    assert "bob now signs in as bobby" in capsys.readouterr().out
+    assert run("rename", "bob", "robert") == 2
+
+
+# ── Changing a name ──────────────────────────────────────────────────────────
+
+def test_renaming_keeps_everything_but_the_name(store):
+    token = store.start_session(store.users()[0])
+    old = store.users()[0].name
+    renamed = store.rename(old, "New.Name", by="test")
+    assert renamed.name == "new.name"
+    assert store.session(token) == renamed                     # still signed in, same account
+    assert store.check_password("new.name", PASSWORD) == renamed
+    assert store.check_password(old, PASSWORD) is None
+    assert store.last_sign_ins().keys() == {"new.name"}
+    log = {e["action"]: e for e in store.audit()}
+    assert log["account renamed"]["target"] == f"{old} to new.name"
+    assert (log["signed in"]["actor"], log["signed in"]["now"]) == (old, "new.name")
+
+
+def test_a_former_name_stays_with_its_owner(store):
+    """Otherwise the audit log would pin one person's actions on another."""
+    old = store.users()[0].name
+    store.add("second", "viewer", PASSWORD, by="test")
+    store.rename(old, "renamed", by="test")
+    for take in (lambda: store.add(old, "viewer", PASSWORD, by="test"),
+                 lambda: store.rename("second", old, by="test"),
+                 lambda: store.rename("second", "renamed", by="test"),
+                 lambda: store.rename("renamed", "renamed", by="test"),
+                 lambda: store.rename("renamed", "no spaces", by="test"),
+                 lambda: store.rename("nobody", "someone", by="test")):
+        with pytest.raises(AccountError):
+            take()
+    assert store.rename("renamed", old, by="test").name == old      # changing back is fine
+    assert {e["now"] for e in store.audit() if e["actor"] == old} <= {None}
+
+
+def test_an_existing_database_gains_renaming(store):
+    """The file made by the first version with accounts, which people already have."""
+    with sqlite3.connect(store.path) as db:
+        db.execute("DROP TABLE old_names")
+        db.execute("PRAGMA user_version = 1")
+    before = store.users()
+    assert store.users() == before
+    assert store.rename(before[0].name, "renamed", by="test").role == before[0].role

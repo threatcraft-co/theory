@@ -62,10 +62,13 @@ Community-maintained collection of historical APT campaign reports. Used as an o
 
 ---
 
-## Font
+## Fonts
 
 **[Instrument Sans](https://github.com/Instrument/instrument-sans)**
 The web UI's text font, by the Instrument Sans Project Authors. Shipped unchanged under the [SIL Open Font License 1.1](server/static/fonts/instrument-sans-LICENSE.txt).
+
+**Threatcraft**
+The heading font, by Threatcraft Holdings, LLC. It is [not covered by THEORY's licence](server/static/fonts/threatcraft-LICENSE.txt).
 
 ---
 
