@@ -85,6 +85,8 @@ theory serve --no-open           # skip browser auto-open
 
 **Local only.** The server binds to `127.0.0.1` by default. Nothing leaves your machine except API calls to the intelligence sources you enable.
 
+**Sign-in and roles.** `auth.py` decides who is asking and what they may do. A new API route is refused until it has an entry in `PERMISSIONS` there. Accounts are stored by `theory/accounts.py`.
+
 **Settings never expose keys.** API keys are stored in the system keychain (or `.env` where there is none) and managed via `/api/settings`, but the UI only sees masked values.
 
 ## Troubleshooting

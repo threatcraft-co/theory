@@ -13,8 +13,9 @@ three controls apply to every /api/ route:
 
   * TrustedHostMiddleware pins the Host header to loopback names, which is
     what actually defeats rebinding.
-  * A per-process session token, handed to the SPA in the launch URL
-    fragment, must be echoed in X-Theory-Token.
+  * Every request must prove who sent it: a signed-in session once accounts
+    exist, or until then the per-process token from the launch URL. What each
+    role may do is in server/auth.py.
   * Mutating requests must be application/json, so a cross-site form post
     (a CORS "simple request", no preflight) cannot reach them.
 
@@ -32,20 +33,21 @@ import json
 import logging
 import os
 import re
-import secrets
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .auth import SESSION_TOKEN as SESSION_TOKEN, ApiGuard, authorize, json_body, record
+from .auth import router as auth_router
 from .pipeline import run_pipeline
 
 logger = logging.getLogger(__name__)
@@ -79,16 +81,13 @@ app = FastAPI(
     docs_url=None,
     openapi_url=None,
     redoc_url=None,
+    # Every route needs an entry in server.auth.PERMISSIONS, or it is refused.
+    dependencies=[Depends(authorize)],
 )
 
 # ---------------------------------------------------------------------------
 # Access control
 # ---------------------------------------------------------------------------
-
-# Regenerated per process. The SPA reads it from the URL fragment at load
-# and sends it back in X-Theory-Token; fragments are never sent to a server,
-# so it does not leak through Referer or proxy logs.
-SESSION_TOKEN = secrets.token_urlsafe(32)
 
 # TrustedHostMiddleware strips the port before comparing, so bare
 # hostnames cover every port. (Its wildcard syntax is only for *.domain.)
@@ -97,42 +96,6 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost", "::1", "testserver"]
 # Defeats DNS rebinding: an attacker-controlled hostname resolving to
 # 127.0.0.1 still sends its own name in Host, and is rejected here.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
-
-
-class _ApiGuard(BaseHTTPMiddleware):
-    """Token, origin and content-type checks for /api/ routes."""
-
-    async def dispatch(self, request: Request, call_next):
-        path = request.url.path
-        if not path.startswith("/api/"):
-            return await call_next(request)
-
-        origin = request.headers.get("origin")
-        if origin is not None and not _is_local_origin(origin):
-            return JSONResponse({"detail": "cross-origin request refused"}, status_code=403)
-
-        # Accept the token from X-Theory-Token header (normal fetches) or
-        # from a ?token= query parameter (EventSource — it cannot set headers).
-        # The query-param path is safe here: TrustedHostMiddleware already
-        # pins us to loopback, and the token is per-process and short-lived.
-        token = request.headers.get("x-theory-token", "")
-        if not token:
-            token = request.query_params.get("token", "")
-        if not secrets.compare_digest(token, SESSION_TOKEN):
-            return JSONResponse(
-                {"detail": "missing or invalid session token — open the URL "
-                           "printed by `theory serve`"},
-                status_code=401,
-            )
-
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-            media_type = (request.headers.get("content-type") or "").split(";")[0].strip()
-            if media_type != "application/json":
-                return JSONResponse(
-                    {"detail": "expected application/json"}, status_code=415,
-                )
-
-        return await call_next(request)
 
 
 def _page_csp(html: str) -> str:
@@ -173,16 +136,8 @@ class _SecurityHeaders(BaseHTTPMiddleware):
 _SCRIPT_RE = re.compile(r"<script>(.*?)</script>", re.DOTALL)
 
 
-def _is_local_origin(origin: str) -> bool:
-    from urllib.parse import urlsplit
-    try:
-        host = (urlsplit(origin).hostname or "").lower()
-    except ValueError:
-        return False
-    return host in {"127.0.0.1", "localhost", "::1"}
-
-
-app.add_middleware(_ApiGuard)
+app.add_middleware(ApiGuard)
+app.include_router(auth_router)
 
 # Added last, so it is outermost and also covers refusals from the guards above.
 app.add_middleware(_SecurityHeaders)
@@ -571,8 +526,8 @@ async def create_dossier(request: Request):
 
     Subscribe to /api/dossier/{job_id}/progress for SSE events.
     """
-    body = await request.json()
-    actor = body.get("actor", "").strip()
+    body = await json_body(request)
+    actor = str(body.get("actor") or "").strip()
     if not actor:
         raise HTTPException(status_code=400, detail="actor is required")
 
@@ -593,6 +548,7 @@ async def create_dossier(request: Request):
     task.add_done_callback(_BACKGROUND_TASKS.discard)
 
     _evict_finished_jobs()
+    await record(request, "dossier started", actor)
     return {"job_id": job_id}
 
 
@@ -756,7 +712,7 @@ async def get_settings():
 @app.put("/api/settings/{key}")
 async def update_setting(key: str, request: Request):
     """Save a key in the keychain, or in .env if there is none. Settings go in .env."""
-    body = await request.json()
+    body = await json_body(request)
     value = body.get("value")
     if value is None:
         raise HTTPException(status_code=400, detail="value is required")
@@ -782,11 +738,12 @@ async def update_setting(key: str, request: Request):
         _write_env(env)
         where = "file"
 
+    await record(request, "key or setting changed", key)
     return {"key": key, "masked": _mask(value), "stored": where}
 
 
 @app.delete("/api/settings/{key}")
-async def delete_setting(key: str):
+async def delete_setting(key: str, request: Request):
     """Remove a key from the keychain and from .env."""
     if not _ENV_KEY_RE.match(key):
         raise HTTPException(status_code=400, detail="Invalid key name")
@@ -800,6 +757,7 @@ async def delete_setting(key: str):
         _write_env(env)
     elif not in_keychain:
         raise HTTPException(status_code=404, detail="Key not found")
+    await record(request, "key or setting deleted", key)
     return {"deleted": key}
 
 
