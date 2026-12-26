@@ -1,5 +1,7 @@
 # Dev dependencies are declared in pyproject.toml under [project.optional-dependencies].dev
 #
+# For exact, hash-checked versions, use requirements/dev.lock (see README.md).
+#
 # Install with:
 #   pip install -e ".[dev]"
 #

@@ -1,5 +1,7 @@
 # THEORY uses pyproject.toml as the canonical dependency source.
 #
+# For exact, hash-checked versions, use requirements/app.lock (see README.md).
+#
 # Install for use:
 #   pip install -e .
 #

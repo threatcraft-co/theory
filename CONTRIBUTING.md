@@ -27,7 +27,8 @@ git clone https://github.com/threatcraft-co/theory
 cd theory
 python -m venv venv
 source venv/bin/activate
-pip install -e ".[dev,serve]"
+pip install --require-hashes -r requirements/dev.lock
+pip install --no-build-isolation --no-deps -e .
 
 # Download the ATT&CK bundle
 theory --update-bundles
@@ -40,6 +41,8 @@ pytest tests/ -q
 # Run the linter (configuration lives in pyproject.toml; CI runs it bare)
 ruff check .
 ```
+
+After changing a dependency in `pyproject.toml`, run `scripts/update-locks.sh` and commit the lock files with it. The script needs [uv](https://docs.astral.sh/uv/) and explains how to take an urgent security fix.
 
 ---
 

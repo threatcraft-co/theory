@@ -1,0 +1,4 @@
+# Tools that build THEORY itself. Locked with the rest, so that installing
+# THEORY from source downloads nothing that has not been checked.
+setuptools>=77
+wheel

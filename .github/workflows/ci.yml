@@ -5,6 +5,9 @@ on:
     branches: [ main, dev ]
   pull_request:
     branches: [ main ]
+  # The lock files do not change on their own, but new advisories appear.
+  schedule:
+    - cron: "17 6 * * 1"
 
 # Default to read-only GITHUB_TOKEN at workflow level.
 # Individual jobs can elevate where they need to.
@@ -31,13 +34,13 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        # pyproject.toml is the canonical dependency source.
-        # The [dev] extra pulls in pytest, pytest-cov, ruff, pip-audit.
-        # The [serve] extra is needed too: without fastapi the whole server
-        # security suite is skipped, and the build stays green.
+        # Exact versions with hashes, built by scripts/update-locks.sh from
+        # pyproject.toml. The dev lock includes the [serve] and [detect]
+        # extras: without fastapi the whole server security suite is
+        # skipped, and the build stays green.
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev,serve,detect]"
+          pip install --require-hashes -r requirements/dev.lock
+          pip install --no-build-isolation --no-deps -e .
 
       - name: Create runtime directories
         # .cache/ and output/dossiers/ are gitignored — tests create their
@@ -76,7 +79,7 @@ jobs:
           cache: pip
 
       - name: Install lint tooling
-        run: pip install ruff pip-audit
+        run: pip install --require-hashes -r requirements/dev.lock
 
       - name: Run ruff
         # Configuration lives in pyproject.toml [tool.ruff.lint] — a bare
@@ -88,14 +91,8 @@ jobs:
         # is no baseline of known findings to grandfather in. A new advisory
         # should fail the build rather than scroll past in a green log.
         #
-        # Audited from a frozen requirement list rather than the environment,
-        # because THEORY itself is installed editable and is not on PyPI —
-        # `pip-audit --strict` treats "could not be audited" as a failure, so
-        # auditing the environment directly fails on the project itself.
-        run: |
-          pip install -e ".[serve,detect]"
-          pip freeze --exclude-editable > /tmp/resolved-requirements.txt
-          pip-audit --strict -r /tmp/resolved-requirements.txt
+        # The dev lock holds everything in the app lock, at the same versions.
+        run: pip-audit --strict --require-hashes --disable-pip -r requirements/dev.lock
 
   package:
     name: Wheel builds and works outside the repo
@@ -118,6 +115,8 @@ jobs:
           python -m build --wheel
 
       - name: Install the wheel into a clean environment
+        # Not locked, on purpose: this is what a plain `pip install` gives,
+        # so it also shows when a newer release breaks THEORY.
         run: |
           python -m venv /tmp/smoke
           /tmp/smoke/bin/pip install dist/*.whl

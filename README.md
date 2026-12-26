@@ -52,8 +52,9 @@ cd theory
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 
-# 3. Install THEORY and dependencies
-pip install -e .
+# 3. Install the exact, checked package versions, then THEORY
+pip install --require-hashes -r requirements/app.lock
+pip install --no-build-isolation --no-deps -e .
 
 # 4. Download the ATT&CK bundle (required for MITRE source)
 theory --update-bundles
@@ -283,7 +284,6 @@ theory --actor APT28 --sources mitre,cisa --verbose
 
 ### Optional local web UI
 ```bash
-pip install -e ".[serve]"
 theory serve                     # localhost:8088, opens browser
 ```
 
@@ -575,7 +575,6 @@ A tag is only a claim. To find out whether the rules work, test them (below).
 ### Do the rules fire?
 
 ```bash
-pip install -e ".[detect]"
 theory --update-bundles
 theory coverage --actor APT28 --rules ~/my-sigma-rules
 theory test-rules ~/my-sigma-rules
@@ -767,7 +766,7 @@ pytest tests/test_stix_reporter.py -v         # STIX only
 pytest tests/test_security_hardening.py -v    # security hardening
 ```
 
-All tests run fully offline and need no API keys. `tests/conftest.py` is hermetic: it clears every THEORY and API-key environment variable, disables `.env` loading, points `THEORY_HOME` at a temp directory and runs each test in a temp working directory, so a key in your own shell or `.env` cannot change what a test exercises and a test run cannot touch your real caches or graph. The suite needs the `dev` and `serve` extras (`pip install -e ".[dev,serve]"`), and lint is just `ruff check .`.
+All tests run fully offline and need no API keys. `tests/conftest.py` is hermetic: it clears every THEORY and API-key environment variable, disables `.env` loading, points `THEORY_HOME` at a temp directory and runs each test in a temp working directory, so a key in your own shell or `.env` cannot change what a test exercises and a test run cannot touch your real caches or graph. The suite needs the development packages (`pip install --require-hashes -r requirements/dev.lock`), and lint is just `ruff check .`.
 
 Run it on Python 3.11 as well as your newest interpreter: 3.11 is the supported floor and rejects syntax newer versions accept.
 
@@ -776,7 +775,7 @@ Run it on Python 3.11 as well as your newest interpreter: 3.11 is the supported 
 ## Requirements
 
 - Python 3.11+
-- Dependencies installed via `pip install -e .` (`pip install -e ".[dev,serve]"` for development and the optional web UI)
+- Dependencies installed from `requirements/app.lock`, which covers the web UI and rule testing too. pip refuses any package that does not match its recorded hash. To choose your own versions instead, use `pip install -e ".[serve,detect]"`
 - ATT&CK bundle downloaded via `theory --update-bundles`
 - API keys: see `.env.example` for the full list with registration links — only `OTX_API_KEY` is needed for the default-plus-community experience; 13 of the 20 sources need no key at all
 
