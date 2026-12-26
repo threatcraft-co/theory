@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from reporters.common import CVE_COLUMNS, CVE_TITLE, cve_row, guidance, period, source_rows, unused_note
 from reporters.evidence import evidence_html
 
 logger = logging.getLogger(__name__)
@@ -215,6 +216,8 @@ class HtmlReporter:
   {_section_detection_repos(det_repos) if det_repos else ''}
 
   {_section_sectors_cves(sectors, cves, advisories) if (sectors or cves or advisories) else ''}
+
+  {_section_sources(profile)}
 
   <div class="footer">
     <span>THEORY — Multi-Source Threat Actor Intelligence Framework</span>
@@ -465,6 +468,8 @@ def _section_ttps(techniques: list[dict], technique_intel: list[dict]) -> str:
         name  = t.get("technique_name") or t.get("name", "")
         conf  = (t.get("confidence") or "low").upper()
         sigma = len(t.get("sigma_rules", []))
+        advice = guidance(t)
+        advice_html = f'<p class="campaign-desc">{_esc(advice)}</p>' if advice else ""
         att_url = f"https://attack.mitre.org/techniques/{tid.replace('.', '/')}/"
 
         sigma_badge = f'<span class="sigma-badge" title="{sigma} Sigma rules">σ {sigma}</span>' if sigma else ''
@@ -479,7 +484,7 @@ def _section_ttps(techniques: list[dict], technique_intel: list[dict]) -> str:
         rows += f"""<tr data-tactic="{_esc(tac)}" data-conf="{conf}" data-tid="{_esc(tid)}" class="ttp-row">
   <td><a href="{att_url}" target="_blank" class="tid-link">{_esc(tid)}</a></td>
   <td class="tactic-cell">{_esc(tac)}</td>
-  <td>{_esc(name)}{sigma_badge}{kev_badge}</td>
+  <td>{_esc(name)}{sigma_badge}{kev_badge}{advice_html}</td>
   <td><span class="conf-badge {conf_cls}">{conf}</span></td>
 </tr>"""
 
@@ -660,10 +665,8 @@ def _section_campaigns(campaigns: list) -> str:
     for c in campaigns:
         name  = c.get("name", "")
         desc  = c.get("description", "")
-        fs    = c.get("first_seen", "")
-        ls    = c.get("last_seen", "")
         url   = c.get("url", "")
-        period = f'<span class="campaign-period">{_esc(str(fs)[:10])} – {_esc(str(ls)[:10])}</span>' if fs or ls else ""
+        when  = f'<span class="campaign-period">{_esc(period(c))}</span>' if period(c) else ""
         _href  = _safe_href(url)
         link   = (f'<a href="{_href}" target="_blank" rel="noopener noreferrer" '
                   f'class="campaign-link">ATT&amp;CK ↗</a>') if _href else ""
@@ -671,7 +674,7 @@ def _section_campaigns(campaigns: list) -> str:
         items += f"""<div class="campaign-card">
   <div class="campaign-header">
     <span class="campaign-name">{_esc(name)}</span>
-    {period}{link}
+    {when}{link}
   </div>
   {desc_html}
 </div>"""
@@ -777,6 +780,28 @@ def _advisory_item_html(a: dict) -> str:
     )
 
 
+def _section_sources(profile: dict) -> str:
+    rows = "".join(
+        "<tr>" + "".join(f"<td>{_esc(value)}</td>" for value in row) + "</tr>"
+        for row in source_rows(profile)
+    )
+    if not rows:
+        return ""
+    return f"""
+  <div class="section collapsible" id="sec-sources">
+    <div class="section-header" onclick="toggle('sec-sources')">
+      <h2 class="section-title">Source Results</h2>
+      <span class="section-toggle">▸</span>
+    </div>
+    <div class="section-body">
+      <div class="table-wrap"><table class="data-table">
+<thead><tr><th>Source</th><th>Result</th><th>Detail</th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+      <p class="ioc-note">{_esc(unused_note(profile))}</p>
+    </div>
+  </div>"""
+
+
 def _section_sectors_cves(sectors: list, cves: list, advisories: list) -> str:
     sector_html = ""
     if sectors:
@@ -786,15 +811,13 @@ def _section_sectors_cves(sectors: list, cves: list, advisories: list) -> str:
     cve_html = ""
     if cves:
         rows = "".join(
-            f'<tr><td class="mono">{_esc(c.get("cve_id",""))}</td>'
-            f'<td>{_esc(c.get("product",""))}</td>'
-            f'<td>{_esc(c.get("vendor",""))}</td>'
-            f'<td>{_esc(c.get("date_added",""))}</td></tr>'
+            "<tr>" + "".join(f"<td>{_esc(value)}</td>" for value in cve_row(c)) + "</tr>"
             for c in cves
         )
-        cve_html = f"""<h3 class="subsection-title">Known Exploited CVEs (CISA KEV)</h3>
+        head = "".join(f"<th>{name}</th>" for name in CVE_COLUMNS)
+        cve_html = f"""<h3 class="subsection-title">{CVE_TITLE}</h3>
 <div class="table-wrap"><table class="data-table">
-<thead><tr><th>CVE ID</th><th>Product</th><th>Vendor</th><th>Date Added</th></tr></thead>
+<thead><tr>{head}</tr></thead>
 <tbody>{rows}</tbody></table></div>"""
 
     adv_html = ""

@@ -176,6 +176,8 @@ class VendorIntelCollector:
 
         # --- Feed health summary (visible at INFO / --verbose) ---
         self._log_feed_health(feed_hit_counts, feed_errors)
+        if feed_errors:
+            logger.warning("%d of %d vendor feeds could not be read", len(feed_errors), len(enabled_feeds))
 
         # Deduplicate by URL
         seen_urls: set[str] = set()
