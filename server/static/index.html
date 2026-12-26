@@ -1471,7 +1471,7 @@ select.inp { width: auto; flex: 0 0 auto; }
       if (d.files && d.files.length) {
         msg += " · " + d.files.length + " file" + (d.files.length > 1 ? "s" : "");
       }
-      bannerEl.innerHTML = renderBanner("ok", msg);
+      bannerEl.innerHTML = renderBanner("ok", msg) + (d.warning ? renderBanner("err", esc(d.warning)) : "");
       toast("Dossier generated for " + d.actor);
       finish();
     });

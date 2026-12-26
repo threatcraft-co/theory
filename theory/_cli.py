@@ -228,10 +228,8 @@ def cmd_update_bundles() -> None:
     """Refresh the ATT&CK bundle and clear stale caches."""
     import subprocess
 
-    from theory._net import (
-        DownloadError, download_json,
-        validate_attack_bundle, validate_kev_catalog, validate_misp_galaxy,
-    )
+    from theory._net import DownloadError
+    from theory.bundles import ATTACK, KEV, MISP_GALAXY
     from theory.paths import cache_path
 
     try:
@@ -249,18 +247,11 @@ def cmd_update_bundles() -> None:
     _print("\nTHEORY — Update Bundles\n", "bold cyan")
 
     # 1. ATT&CK bundle
-    bundle_path = cache_path("enterprise-attack.json")
-    url = (
-        "https://github.com/mitre-attack/attack-stix-data/raw/master/"
-        "enterprise-attack/enterprise-attack.json"
-    )
     _print("Downloading MITRE ATT&CK bundle…", "dim")
-    _print(f"  Source: {url}", "dim")
+    _print(f"  Source: {ATTACK.url}", "dim")
 
     try:
-        written, _ = download_json(
-            url, bundle_path, validate=validate_attack_bundle, timeout=300,
-        )
+        written, _ = ATTACK.download()
         _print(f"  ✓ ATT&CK bundle updated ({written / 1_048_576:.1f} MB)", "green")
     except DownloadError as exc:
         _print(f"  ✗ ATT&CK bundle update failed: {exc}", "red")
@@ -290,16 +281,9 @@ def cmd_update_bundles() -> None:
         _print("  ✓ Sigma repo not yet cloned — will clone on next --sources sigma run", "dim")
 
     # 3. MISP Galaxy threat-actor cluster
-    misp_cache = cache_path("misp_galaxy/threat-actor.json")
-    misp_url = (
-        "https://raw.githubusercontent.com/MISP/misp-galaxy"
-        "/main/clusters/threat-actor.json"
-    )
     _print("  Updating MISP Galaxy threat-actor cluster…", "dim")
     try:
-        written, parsed = download_json(
-            misp_url, misp_cache, validate=validate_misp_galaxy, timeout=120,
-        )
+        written, parsed = MISP_GALAXY.download()
         _print(
             f"  ✓ MISP Galaxy updated — {len(parsed.get('values', []))} actors "
             f"({written / 1024:.0f} KB)",
@@ -310,16 +294,9 @@ def cmd_update_bundles() -> None:
         _print("  The existing cluster cache was left untouched.", "dim")
 
     # 4. CISA KEV catalog
-    kev_cache = cache_path("cisa_kev/known_exploited_vulnerabilities.json")
-    kev_url = (
-        "https://raw.githubusercontent.com/cisagov/kev-data/develop/"
-        "known_exploited_vulnerabilities.json"
-    )
     _print("  Updating CISA KEV catalog…", "dim")
     try:
-        _, kev_data = download_json(
-            kev_url, kev_cache, validate=validate_kev_catalog, timeout=120,
-        )
+        _, kev_data = KEV.download()
         _print(
             f"  ✓ CISA KEV updated — v{kev_data.get('catalogVersion', 'unknown')}, "
             f"{kev_data.get('count', len(kev_data.get('vulnerabilities', [])))} CVEs",
@@ -1989,6 +1966,7 @@ notes:
   - Default sources: mitre,cisa,cisa_kev,malpedia,misp_galaxy (all keyless, free)
   - cisa_kev cross-references profile CVEs against 1600+ confirmed-exploited CVEs
   - Add otx for IOCs (free API key) and sigma for detection rule mapping
+  - Check, download and configure whatever is missing: theory setup
   - Save API keys in the system keychain: theory keys set OTX_API_KEY
   - Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or run Ollama locally to enable `theory ask`
   - Output files are saved to output/dossiers/; the correlation graph to output/graph/
@@ -2333,6 +2311,11 @@ def main(argv: list[str] | None = None) -> None:
     if _args and _args[0] == "keys":
         from theory.keys_cli import main as keys_main
         sys.exit(keys_main(_args[1:]))
+
+    # ── `theory setup` — check, download and configure what is missing ─
+    if _args and _args[0] == "setup":
+        from theory.setup_cli import main as setup_main
+        sys.exit(setup_main(_args[1:]))
 
     _print_banner()
     parser = _build_parser()

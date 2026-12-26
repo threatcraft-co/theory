@@ -48,23 +48,24 @@ Output formats: terminal dossier, markdown, JSON, STIX 2.1 (for MISP/OpenCTI/Sen
 git clone https://github.com/threatcraft-co/theory
 cd theory
 
-# 2. Create a virtual environment
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+# 2. Install the exact, checked package versions, then set up data, settings and API keys
+./setup.sh
 
-# 3. Install the exact, checked package versions, then THEORY
+# 3. Run your first dossier
+source .venv/bin/activate
+theory --actor APT28
+```
+
+`setup.sh` asks before each download and lets you skip every API key; 13 of the 20 sources need none. Run it again whenever something seems to be missing. `./setup.sh --check`, or `theory setup --check`, only reports.
+
+On Windows, or to do it by hand, replace step 2 with:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install --require-hashes -r requirements/app.lock
 pip install --no-build-isolation --no-deps -e .
-
-# 4. Download the ATT&CK bundle (required for MITRE source)
-theory --update-bundles
-
-# 5. Configure your API keys
-theory keys set OTX_API_KEY      # free at otx.alienvault.com; saved in your system keychain
-# Everything else — 13 of the 20 sources — needs no key at all
-
-# 6. Run your first dossier
-theory --actor APT28
+theory setup
 ```
 
 That's it. Your first dossier renders in the terminal and saves to `output/dossiers/apt28.md` — and the run is now in your local correlation graph at `output/graph/graph.json`, ready to query.
@@ -717,6 +718,8 @@ theory/                              ← Python package (CLI entry point)
   http_client.py                     ← shared HTTPS client: retries, size cap, typed errors, no secrets in logs
   disk_cache.py                      ← shared TTL cache: caches real answers, never failures
   _net.py                            ← validated, atomic downloads for --update-bundles
+  bundles.py                         ← which data files are downloaded, and from where
+  setup_cli.py                       ← `theory setup`: finds what is missing and offers to fix it
   data/                              ← packaged config: actors.yaml, feeds.yaml,
                                        detection_repos.yaml, shared_tooling.yaml
                                        (a ./config/ or $THEORY_CONFIG_DIR copy of any file overrides it)
@@ -808,7 +811,7 @@ Run it on Python 3.11 as well as your newest interpreter: 3.11 is the supported 
 
 - Python 3.11+
 - Dependencies installed from `requirements/app.lock`, which covers the web UI and rule testing too. pip refuses any package that does not match its recorded hash. To choose your own versions instead, use `pip install -e ".[serve,detect]"`
-- ATT&CK bundle downloaded via `theory --update-bundles`
+- ATT&CK bundle, downloaded by `./setup.sh` or `theory --update-bundles`
 - API keys: see `.env.example` for the full list with registration links — only `OTX_API_KEY` is needed for the default-plus-community experience; 13 of the 20 sources need no key at all
 
 ---

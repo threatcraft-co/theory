@@ -109,7 +109,8 @@ class MitreAttackCollector(BaseCollector):
                 logger.warning("Local bundle load failed: %s — falling back to TAXII.", exc)
 
         if not _ATTACKCTI_AVAILABLE:
-            logger.error("No local bundle and attackcti not installed.")
+            from theory.bundles import ATTACK_MISSING
+            logger.error(ATTACK_MISSING)
             return None
 
         for attempt in range(1, MAX_RETRIES + 1):
