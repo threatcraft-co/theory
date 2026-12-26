@@ -169,3 +169,16 @@ class TestDeterminism:
         reverse = stub_pipeline(("personal", "otx", "mitre"))
         assert forward["origin"] == reverse["origin"] == "Russia"
         assert forward["description"] == reverse["description"]
+
+
+def test_every_format_works_outside_the_main_thread(stub_pipeline, capsys):
+    """The web UI runs the pipeline in a worker thread, where Python refuses to set signals."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    profile = stub_pipeline()
+    writers = (cli._output_dossier, cli._output_json, cli._output_stix, cli._output_csv,
+               cli._output_navigator, cli._output_html)
+    with ThreadPoolExecutor(1) as pool:
+        for write in writers:
+            pool.submit(write, profile, True).result()
+    assert '"type": "bundle"' in capsys.readouterr().out
