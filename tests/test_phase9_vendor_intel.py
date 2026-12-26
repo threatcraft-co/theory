@@ -610,6 +610,11 @@ class TestArticleHash:
         a2 = {"url": "https://example.com/b", "title": "APT28"}
         assert _article_hash(a1) != _article_hash(a2)
 
+    def test_different_actor_different_hash(self):
+        """An article naming two actors gave the second the first one's summary."""
+        article = {"url": "https://example.com/apt28", "title": "Two groups"}
+        assert _article_hash(article, "APT28") != _article_hash(article, "APT29")
+
     def test_hash_is_string(self):
         assert isinstance(_article_hash({"url": "x", "title": "y"}), str)
 
@@ -671,12 +676,14 @@ class TestSynthesisWithMock:
         mock_provider = MagicMock()
         mock_provider.name      = "claude"
         mock_provider.available = True
-        mock_provider.complete  = MagicMock(
-            side_effect=[
-                "APT28 deployed a new backdoor targeting EU governments in January 2024.",
-                "This reflects a broader trend of nation-state actors targeting democratic institutions.",
-            ]
-        )
+        mock_provider.complete_json = MagicMock(return_value=json.dumps({"claims": [
+            {"about": "actor",
+             "text": "APT28 has been observed targeting government entities across Europe.",
+             "quotes": ["APT28 has been observed targeting government entities across Europe"]},
+            {"about": "actor",
+             "text": "APT28 deployed a new backdoor in January 2024.",
+             "quotes": ["APT28 deployed a new backdoor in January 2024"]},
+        ]}))
 
         synth   = IntelligenceSynthesizer(mock_provider)
         article = {
@@ -691,8 +698,11 @@ class TestSynthesisWithMock:
 
         result = synth.synthesize(article, "APT28", ["Fancy Bear", "Sofacy"])
         assert result is not None
-        assert "actor_summary" in result
-        assert "landscape_summary" in result
+        assert result["actor_summary"] == (
+            "APT28 has been observed targeting government entities across Europe."
+        )
+        assert result["landscape_summary"] == ""
+        assert result["dropped_claims"] == 1
         assert result["source"] == "Mandiant"
 
     def test_no_actor_intel_returns_none(self, tmp_path, monkeypatch):
@@ -702,7 +712,7 @@ class TestSynthesisWithMock:
         mock_provider = MagicMock()
         mock_provider.name      = "claude"
         mock_provider.available = True
-        mock_provider.complete  = MagicMock(return_value="NO_ACTOR_SPECIFIC_INTEL")
+        mock_provider.complete_json = MagicMock(return_value='{"claims": []}')
 
         synth   = IntelligenceSynthesizer(mock_provider)
         article = {

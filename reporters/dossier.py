@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from reporters.evidence import evidence_markdown, markdown, removed_note
+
 logger = logging.getLogger(__name__)
 
 # Resolved at call time via theory.paths so THEORY_HOME and
@@ -36,6 +38,8 @@ try:
     from rich.console import Console
     from rich.table   import Table
     from rich.panel   import Panel
+    from rich.text    import Text
+    from rich.markup  import escape
     from rich         import box as rich_box
     _RICH = True
 except ImportError:
@@ -222,10 +226,10 @@ class DossierReporter:
         if overview:
             console.print()
             console.print(Panel(
-                textwrap.fill(overview, 90),
+                Text(textwrap.fill(overview, 90)),
                 title="[bold cyan]Intelligence Overview[/]",
                 border_style="cyan",
-                subtitle="[dim]LLM-synthesized from all sources[/]",
+                subtitle="[dim]Written by AI, each statement matched to a source quote[/]",
             ))
         elif desc:
             console.print()
@@ -438,12 +442,23 @@ class DossierReporter:
                 actor_sum = item.get("actor_summary", "")
                 if actor_sum:
                     for line in textwrap.wrap(actor_sum, 80):
-                        console.print(f"    {line}")
+                        console.print(Text(f"    {line}"))
+                    console.print()
+                for claim in item.get("claims", []):
+                    for quote in claim.get("quotes", []):
+                        console.print(Text(
+                            textwrap.fill(f"“{quote}”", 84, initial_indent="      ",
+                                          subsequent_indent="      "),
+                            style="dim",
+                        ))
+                if note := removed_note(item.get("dropped_claims", 0)):
+                    console.print(f"      [dim]{note}[/]")
+                if item.get("claims"):
                     console.print()
                 # Landscape context
                 land_sum = item.get("landscape_summary", "")
                 if land_sum:
-                    console.print(f"    [dim]Context: {textwrap.shorten(land_sum, 120, placeholder='…')}[/]")
+                    console.print(f"    [dim]Context: {escape(textwrap.shorten(land_sum, 120, placeholder='…'))}[/]")
                     console.print()
                 if item.get("url"):
                     console.print(f"    [dim]{item['url']}[/]")
@@ -512,8 +527,11 @@ class DossierReporter:
         if overview:
             a("## Synopsis")
             a("")
-            a(overview)
+            a(markdown(overview))
             a("")
+            for line in evidence_markdown(profile.get("actor_overview_claims", []),
+                                          profile.get("actor_overview_dropped", 0)):
+                a(line)
 
         a("## Overview")
         a("")
@@ -669,7 +687,7 @@ class DossierReporter:
         if vendor_intel:
             a("## Recent Intelligence")
             a("")
-            a(f"> Synthesized from {len(vendor_intel)} vendor research articles using AI.")
+            a(f"> Synthesized from {len(vendor_intel)} vendor research articles using AI. Every statement is matched to a quote.")
             a("")
             for item in vendor_intel:
                 relevance = item.get("relevance", 0)
@@ -680,12 +698,14 @@ class DossierReporter:
                 a("")
                 actor_sum = item.get("actor_summary", "")
                 if actor_sum:
-                    a(actor_sum)
+                    a(markdown(actor_sum))
                     a("")
                 land_sum = item.get("landscape_summary", "")
                 if land_sum:
-                    a(f"*Landscape context: {land_sum}*")
+                    a(f"*Landscape context: {markdown(land_sum)}*")
                     a("")
+                for line in evidence_markdown(item.get("claims", []), item.get("dropped_claims", 0)):
+                    a(line)
             a("")
             # Full descriptions below the table for any malware with descriptions
             detailed = [m for m in malware if m.get("description","").strip()]

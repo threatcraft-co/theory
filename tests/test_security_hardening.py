@@ -27,7 +27,6 @@ from collectors.intelligence_synthesizer import (
     IntelligenceSynthesizer,
     SYSTEM_PROMPT,
     ACTOR_SYNTHESIS_PROMPT,
-    LANDSCAPE_SYNTHESIS_PROMPT,
     _sanitize_for_prompt,
     _load_env_value,
 )
@@ -54,10 +53,6 @@ class TestPromptFencing:
     def test_actor_prompt_wraps_content_in_fence(self):
         assert "<untrusted_article>" in ACTOR_SYNTHESIS_PROMPT
         assert "</untrusted_article>" in ACTOR_SYNTHESIS_PROMPT
-
-    def test_landscape_prompt_wraps_content_in_fence(self):
-        assert "<untrusted_article>" in LANDSCAPE_SYNTHESIS_PROMPT
-        assert "</untrusted_article>" in LANDSCAPE_SYNTHESIS_PROMPT
 
 
 # ---------------------------------------------------------------------------
@@ -152,7 +147,7 @@ class TestInjectionResistance:
             captured_prompts.append(user)
             return "APT28 attempted spearphishing in early 2024."
 
-        mock_provider.complete = MagicMock(side_effect=capture)
+        mock_provider.complete_json = MagicMock(side_effect=capture)
 
         synth = IntelligenceSynthesizer(mock_provider)
         article = {
@@ -191,7 +186,7 @@ class TestInjectionResistance:
         mock_provider = MagicMock()
         mock_provider.name      = "claude"
         mock_provider.available = True
-        mock_provider.complete  = MagicMock(side_effect=lambda s, u: captured.append(u) or "ok")
+        mock_provider.complete_json = MagicMock(side_effect=lambda s, u: captured.append(u) or "ok")
 
         synth = IntelligenceSynthesizer(mock_provider)
         article = {

@@ -28,6 +28,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from reporters.evidence import evidence_html
+
 logger = logging.getLogger(__name__)
 
 # Resolved at call time via theory.paths so THEORY_HOME and
@@ -196,7 +198,7 @@ class HtmlReporter:
 
   {_section_priority_actions(correlations.get("priority_actions", [])) if correlations.get("priority_actions") else ''}
 
-  {_section_overview(overview) if overview else ''}
+  {_section_overview(overview, profile) if overview else ''}
 
   {_section_kill_chain(correlations.get("kill_chain", [])) if correlations.get("kill_chain") else ''}
 
@@ -432,7 +434,9 @@ def _section_kill_chain(phases: list[dict]) -> str:
 # Section renderers
 # ---------------------------------------------------------------------------
 
-def _section_overview(overview: str) -> str:
+def _section_overview(overview: str, profile: dict) -> str:
+    proof = evidence_html(profile.get("actor_overview_claims", []),
+                          profile.get("actor_overview_dropped", 0))
     return f"""
   <div class="section collapsible open" id="sec-overview">
     <div class="section-header" onclick="toggle('sec-overview')">
@@ -441,7 +445,8 @@ def _section_overview(overview: str) -> str:
     </div>
     <div class="section-body">
       <div class="overview-text">{_esc(overview)}</div>
-      <div class="overview-badge">LLM-synthesized from all sources</div>
+      <div class="overview-badge">Written by AI, each statement matched to a source quote</div>
+      {proof}
     </div>
   </div>"""
 
@@ -710,6 +715,7 @@ def _section_vendor_intel(vendor_intel: list) -> str:
   {title_html}
   {actor_html}
   {land_html}
+  {evidence_html(item.get("claims", []), item.get("dropped_claims", 0))}
 </div>"""
 
     return f"""
@@ -1061,6 +1067,10 @@ a:hover { text-decoration: underline; }
 /* Overview */
 .overview-text { font-size: 14px; line-height: 1.8; color: var(--text);
   max-width: 80ch; margin-bottom: 12px; }
+.evidence { margin-top: 10px; font-size: 13px; color: var(--text2); }
+.evidence summary { cursor: pointer; }
+.evidence ol { margin: 8px 0; padding-left: 22px; }
+.evidence blockquote { margin: 4px 0 10px; padding-left: 10px; border-left: 2px solid var(--border); }
 .overview-badge { display: inline-block; font-size: 11px; color: var(--text2);
   border: 1px solid var(--border); padding: 2px 10px; border-radius: 4px;
   font-family: var(--mono); }

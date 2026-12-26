@@ -274,6 +274,8 @@ def _render_markdown(
         if sector:
             a(f"> _Sector context applied: {sector}_")
             a("")
+        a("> AI-generated suggestions, not taken from a source. Check them before acting.")
+        a("")
         a(containment_text.strip())
         a("")
         a("---")
@@ -434,6 +436,7 @@ def _render_jira(
         a("h2. Containment & Response Guidance")
         if sector:
             a(f"_Sector context: {sector}_")
+        a("_AI-generated suggestions, not taken from a source. Check them before acting._")
         a("")
         a(containment_text.strip())
         a("")
@@ -459,6 +462,18 @@ def _render_jira(
 # ---------------------------------------------------------------------------
 # LLM synthesis helpers
 # ---------------------------------------------------------------------------
+
+def _checked_advice(text: str, source: str) -> str:
+    """Advice without the lines that bring in a CVE, technique, address, domain
+    or hash THEORY did not give the model."""
+    from theory.claims import check_suggestions
+
+    kept, removed = check_suggestions((text or "").splitlines(), source)
+    if removed:
+        kept += ["", f"({removed} AI-written line{'s' if removed > 1 else ''} removed: "
+                     "named an indicator, CVE or technique that is not in THEORY's data.)"]
+    return "\n".join(kept)
+
 
 def _generate_hunt_hypotheses(profile: dict, provider: Any) -> str:
     """Generate plain-language threat hunt hypotheses for HIGH-confidence TTPs."""
@@ -500,10 +515,10 @@ Format exactly as:
 Output only the numbered list. No preamble, no explanation."""
 
     try:
-        return provider.complete(
+        return _checked_advice(provider.complete(
             "You are a senior threat hunter writing concise, actionable hunt hypotheses.",
             prompt,
-        )
+        ), prompt)
     except Exception as exc:
         logger.warning("Hunt hypothesis generation failed: %s", exc)
         return ""
@@ -552,10 +567,10 @@ Format exactly as:
 Output only the numbered list. No preamble."""
 
     try:
-        return provider.complete(
+        return _checked_advice(provider.complete(
             "You are a senior incident responder writing concise, actionable playbook steps.",
             prompt,
-        )
+        ), prompt)
     except Exception as exc:
         logger.warning("Containment generation failed: %s", exc)
         return ""

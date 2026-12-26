@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- AI statements are shown only if they match a quote from their source. THEORY looks the quote up
+  itself, removes statements that fail, and shows the quotes and the number removed in reports.
+  This covers article summaries, the overview, `--output exec` and `theory ask`. AI advice in
+  playbooks and executive summaries is labelled, and cannot name an indicator, CVE or technique
+  that is not in THEORY's data.
 - Every dependency can be installed at an exact, hash-checked version from `requirements/app.lock`.
   The README's install steps and CI now use the lock files.
 - The web server accepts requests only from its own page. It used to accept any page served from
@@ -48,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An article about two actors gave the second one the first one's cached AI summary.
 - The package's licence is declared in the current format. setuptools stops accepting the old one in
   February 2027, which would have broken installing THEORY.
 - `--update-bundles`, `theory diff`, coverage-gap reports, Sigma skeletons and the web UI now
