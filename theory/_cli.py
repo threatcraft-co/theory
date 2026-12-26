@@ -1513,8 +1513,8 @@ def _output_stix(profile: dict[str, Any], save: bool) -> None:
     import signal
     try:
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-    except AttributeError:
-        pass
+    except (AttributeError, ValueError):
+        pass    # not on Windows, and not outside the main thread, where the web UI runs this
     from reporters.stix_reporter import StixReporter
     clean  = _sanitize_profile(profile)
     bundle = StixReporter().build_bundle(clean)
