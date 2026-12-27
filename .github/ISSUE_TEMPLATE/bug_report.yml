@@ -37,8 +37,8 @@ body:
     id: version
     attributes:
       label: THEORY version
-      description: "Output of: python -c \"from theory._version import __version__; print(__version__)\""
-      placeholder: "1.0.0"
+      description: "Output of: theory --version. If you installed from main, add the commit: git rev-parse --short HEAD"
+      placeholder: "2.0.0, 046df05"
     validations:
       required: true
   - type: input
@@ -59,6 +59,6 @@ body:
     id: context
     attributes:
       label: Additional context
-      description: Anything else that might help (LLM provider, .env config with keys redacted, screenshots).
+      description: Anything else that might help (the Source Results table, output of theory setup --check, AI provider, screenshots). Never paste an API key..
     validations:
       required: false

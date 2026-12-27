@@ -1,54 +1,41 @@
-# Sigma Rules — Local Clone Architecture
+# Sigma rules: local copy, no rate limits
 
-## How THEORY fetches Sigma rules
+THEORY searches a local copy of the [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma)
+repository instead of calling the GitHub API. So there are no rate limits, no
+GitHub token is needed, and it works offline once downloaded.
 
-THEORY uses a **local clone** of the SigmaHQ/sigma repository stored at
-`.cache/sigma-repo/`. This means:
+## Download it
 
-- Zero API rate limits
-- Instant results after initial clone
-- Works fully offline
-- No GitHub token required
-- Full rule coverage (no artificial caps per technique)
+`./setup.sh` or `theory setup` offers to. Otherwise THEORY downloads it the first
+time you use `--sources sigma`, `theory coverage`, `theory test-rules` or
+`theory save-rule`. It takes a minute or two and about 65 MB, and needs git.
 
-## First-time setup
-
-The first time you run `--sources sigma`, THEORY automatically clones the
-SigmaHQ repository:
-
-```
-ℹ  Sigma rules: cloning SigmaHQ/sigma repository (one time only).
-   This takes ~1-2 minutes and uses ~150MB of disk space.
-   After this, all Sigma queries run instantly with no rate limits.
-   Location: .cache/sigma-repo/
-```
-
-**This only happens once.** All subsequent runs are instant — THEORY greps
-the local clone with no network calls.
-
-## Keeping rules up to date
-
-```bash
-theory --update-bundles
-```
-
-This runs `git pull` on the Sigma repo alongside refreshing the ATT&CK bundle.
-Run it periodically to stay current with new detection rules.
-
-## Manual clone (if automatic fails)
+If that fails, download it yourself from the THEORY folder:
 
 ```bash
 git clone --depth 1 https://github.com/SigmaHQ/sigma.git .cache/sigma-repo
 ```
 
-## Technical details
+## Keep it up to date
 
-| Setting | Value |
+```bash
+theory --update-bundles
+```
+
+This fetches the latest version and resets the copy to match it, so do not keep
+your own rules in that folder. See [SCHEDULED_UPDATES.md](SCHEDULED_UPDATES.md)
+to run it on a schedule.
+
+## What it is used for
+
+- **Dossiers** (`--sources sigma`) list rules whose ATT&CK tag matches one of the actor's techniques, most severe first, up to 10 for each technique. A match means that a rule exists, not that it works.
+- **Rule testing** (`theory coverage`, `theory test-rules`, `theory save-rule`) also uses the recorded attack logs in the copy's `regression_data` folder. See [Do the rules fire?](../README.md#do-the-rules-fire)
+
+## Details
+
+| | |
 |---|---|
-| Repo location | `.cache/sigma-repo/` |
-| Clone method | Shallow (`--depth 1`) — ~150MB |
-| Query method | Local `grep` on `.yml` files |
-| Query time | < 1 second per technique |
-| Update method | `git pull` via `theory --update-bundles` |
-| GitHub token | Not required |
-| Rate limits | None |
+| Location | `.cache/sigma-repo/` in the THEORY folder, or in the per-user cache folder when THEORY runs from elsewhere. `THEORY_HOME` overrides both |
+| Download | Shallow git clone, about 65 MB |
+| Update | `git fetch`, then `git reset --hard` to the latest version |
+| Licence | Rules are under the [Detection Rule License 1.1](https://github.com/SigmaHQ/Detection-Rule-License). THEORY does not ship them |

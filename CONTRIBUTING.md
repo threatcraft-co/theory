@@ -8,7 +8,7 @@ by the security community, for the security community.
 ## Ways to contribute
 
 - **Add a new actor** to the alias table (easiest, no Python required)
-- **Add a new intelligence source** (collector + mapper + tests)
+- **Add a new intelligence source** (collector, registry entry and tests)
 - **Add a vendor feed** to the RSS registry
 - **Add a detection repository** to `theory/data/detection_repos.yaml`
 - **Fix a bug** or improve an existing collector
@@ -25,17 +25,21 @@ For security vulnerabilities, do **not** open a public issue. See
 ```bash
 git clone https://github.com/threatcraft-co/theory
 cd theory
-python -m venv venv
-source venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install --require-hashes -r requirements/dev.lock
 pip install --no-build-isolation --no-deps -e .
 
-# Download the ATT&CK bundle
-theory --update-bundles
+# Download the data and see what else is missing. No API key is needed to develop.
+theory setup
+
+# Install the checks that run before each commit (secret scanning and more)
+pip install pre-commit && pre-commit install
 
 # Run the tests before making changes. The suite is hermetic (it clears API
 # keys and points THEORY_HOME at a temp directory), so no special environment
-# is needed. Run it on Python 3.11 too - that is the supported floor.
+# is needed. Run it on Python 3.11 too - that is the supported floor. CI runs
+# 3.11, 3.12, 3.13 and 3.14.
 pytest tests/ -q
 
 # Run the linter (configuration lives in pyproject.toml; CI runs it bare)
@@ -142,19 +146,30 @@ hand edit.
 
 ## Adding a new intelligence source
 
-**Before you start:** open [`docs/NEW_SOURCE_CHECKLIST.md`](docs/NEW_SOURCE_CHECKLIST.md) and copy it into a scratch file or GitHub issue. It covers every file that needs updating (collector code, pipeline wiring in `_cli.py`, `.env.example`, README, CHANGELOG, SECURITY, DISCLAIMER, tests, and final verification steps). This list exists because things fall through the cracks otherwise.
+**Before you start:** open [`docs/NEW_SOURCE_CHECKLIST.md`](docs/NEW_SOURCE_CHECKLIST.md) and copy it into a scratch file or GitHub issue. It covers every file that needs updating: collector code, the source registry, keys, documentation, tests and final checks.
 
-A source in THEORY consists of three components:
+A source has a collector, a mapper if its data needs reshaping, a registry entry, and tests. There are three kinds:
+
+- **identity**: a catalog that can say *which* actor this is (ATT&CK, MISP Galaxy)
+- **freetext**: searches text for mentions of an actor it was given (CISA advisories, OTX)
+- **enricher**: adds detail to a profile that already exists (Sigma, ThreatFox, GreyNoise)
 
 ### 1. Collector (`collectors/<source_name>.py`)
 
 ```python
-class MySourceCollector:
+from collectors.base import BaseCollector
+
+
+class MySourceCollector(BaseCollector):
+    SOURCE_ID = "my_source"
+    REQUIRES_API_KEY = False
+
     def query(self, actor_name: str) -> dict | None:
         """
         Query the source for this actor.
         Returns a raw data dict with source_id set, or None if not found.
-        Must handle network errors gracefully — never raise unhandled exceptions.
+        Must not raise for network errors: log one warning and return None.
+        THEORY shows that warning in the dossier as the reason the source failed.
         """
         return {
             "source_id":  "my_source",
@@ -164,6 +179,10 @@ class MySourceCollector:
             "indicators": [...],
         }
 ```
+
+Make requests through `theory.http_client.HttpClient`, or `theory.safe_http.urlopen` if you need more control. Never use `urllib` or another library directly: those two block private addresses and stop keys from leaking on a redirect. Read keys with `theory.keys.get("NAME")`, not from the environment.
+
+**Only link something to the actor if the source does.** A CVE, tool or indicator belongs in a dossier when the source says it about *this* actor. A search hit, or a general example in a technique's description, is not enough.
 
 ### 2. Mapper (`mappers/<source_name>.py` or inline in collector)
 
@@ -201,61 +220,43 @@ the test suite. See `tests/test_threatfox_collector.py` for a good example.
 - Mapper produces correctly structured output
 - Cache save and load works correctly (if your collector caches)
 
-### 4. Register in `theory/_cli.py`
+### 4. Register in `theory/sources.py`
 
-Add your source to `SUPPORTED_SOURCES` and `SOURCE_DESCRIPTIONS` (and, if it needs
-a key, `SOURCE_REQUIRES`):
-
-```python
-SUPPORTED_SOURCES = {
-    # existing sources...
-    "mysource": "collectors.my_source.MySourceCollector",
-}
-
-SOURCE_DESCRIPTIONS = {
-    # existing descriptions...
-    "mysource": "My Source — description (auth requirements)",
-}
-
-SOURCE_REQUIRES = {
-    # only if your source needs an API key
-    "mysource": "MYSOURCE_API_KEY",
-}
-```
-
-If your source is a **standard collector** (returns a full actor profile via
-`query(actor_name)`), that's it — it's picked up automatically. If it's an
-**enrichment-only post-processor** (like `greynoise`, `abuseipdb`,
-`shodan_internetdb`, or `urlscan_io` — it annotates IOCs already collected by
-other sources rather than returning its own profile), you also need:
+Add one `SourceSpec` to `SOURCES`. The command line, `--list-sources`, the web page and the README table all read from it:
 
 ```python
-SUPPORTED_SOURCES = {
-    # ...
-    "mysource": None,   # enrichment-only sources map to None here
-}
-
-ENRICHMENT_SOURCES = {
-    # ...
-    "mysource": "collectors.my_source.MySourceCollector",
-}
+SourceSpec(
+    key="mysource", kind="freetext",
+    impl="collectors.my_source:MySourceCollector",
+    mapper="mappers.my_source:MySourceMapper",      # leave out if there is none
+    description="My Source: what it adds (free, requires a key)",
+    key_env="MYSOURCE_API_KEY", key_required=True,  # leave both out if it needs no key
+    cache="24 hours",
+),
 ```
 
-plus a dispatch branch in `_enrich_profile()` that calls your collector's
-`enrich_ips()` (for IP indicators — see `greynoise.py`/`abuseipdb.py`/
-`shodan_internetdb.py`) or `enrich_urls()` (for domain/URL indicators — see
-`urlscan_io.py`) and annotates matching indicators with the result. Both
-`run()` and the standalone `_enrich_profile()` call this the same way the
-existing enrichment sources do — copy the nearest existing branch rather than
-inventing a new shape.
+Set `sends_indicators=True` if the source is sent the indicators in a dossier, as GreyNoise is. The web page then leaves it for the user to choose.
 
-Also add your source's cache TTL to the `cache_ttls` dict inside
-`cmd_list_sources()` so `theory --list-sources` reports it correctly.
+An **identity** or **freetext** source is picked up automatically. An **enricher** also needs:
+
+- a branch in `_enrich_profile()` in `theory/_cli.py`. Copy the nearest existing one: `collect_for_malware_families()` for data about malware (ThreatFox, YARA), `enrich_ips()` for IP addresses (GreyNoise), `enrich_urls()` for domains and URLs (urlscan.io)
+- an entry in `_ENRICHED` in `theory/source_status.py`, so that dossiers can report what it did
+
+If it needs a key, add the name to `KNOWN` in `theory/keys.py` and describe it in `KEYS` in `theory/setup_cli.py`, so that `theory keys` and `theory setup` offer it.
+
+If it reports techniques or indicators, add its `source_id` to `_INDEPENDENCE_GROUPS` in `processors/deduplicator.py`. Sources that copy from each other belong in the same group, so that they do not count as confirming each other.
 
 ### 5. Update the README
 
-Add a row to the Sources table in `README.md` so users can discover your
-collector, and bump the source count mentioned near the top if it changed.
+The Sources table in `README.md` is generated. Print the new one and paste it
+between the two `GENERATED SOURCE TABLE` markers:
+
+```bash
+python -c "from theory.sources import markdown_table; print(markdown_table())"
+```
+
+Then update the source counts in the text. `tests/test_docs_in_sync.py` fails
+if the table, a count or a documented flag is out of date.
 
 ---
 
@@ -334,15 +335,17 @@ the actor's techniques and targeted platforms. To add a new resource, edit
 
 ## Pull request checklist
 
-- [ ] All existing tests still pass (`pytest tests/ -v` with the four `*_API_KEY=fake` env vars set — should show 806+ passing)
+- [ ] All tests pass (`pytest tests/ -q`)
 - [ ] New code has tests (fully offline, no real API calls)
-- [ ] Linter passes (`ruff check .` with the project's ignore list)
+- [ ] Linter passes (`ruff check .`)
 - [ ] New actor entries are added to `theory/data/actors.yaml`, include `identity_names` (an `aliases`-only entry will not resolve), include the MITRE Group ID if applicable, and have 3+ aliases
 - [ ] No duplicate aliases with existing entries (verify with `theory --list-actors`)
-- [ ] New sources include a collector, a mapper, a test file, and a `SUPPORTED_SOURCES` entry
+- [ ] New sources include a collector, tests, and a `SourceSpec` in `theory/sources.py`
+- [ ] New API routes have an entry in `PERMISSIONS` in `server/auth.py`
+- [ ] Changed dependencies come with rebuilt lock files (`scripts/update-locks.sh`)
 - [ ] New vendor feeds have been verified to return entries
 - [ ] No API keys or secrets in the PR (check `git diff` carefully before pushing)
-- [ ] `README.md` updated if you added a user-facing feature
+- [ ] `README.md` and `CHANGELOG.md` (under Unreleased) updated if you changed something users see
 - [ ] Commit messages follow the format `feat:`, `fix:`, `docs:`, `test:`, or `refactor:`
 
 ---
@@ -355,6 +358,7 @@ the actor's techniques and targeted platforms. To add a new resource, edit
 - No external dependencies beyond those declared in `pyproject.toml`
 - All collectors must handle network errors gracefully (try/except, return `None`)
 - All collectors must implement caching with a documented TTL
+- All outbound requests go through `theory/http_client.py` or `theory/safe_http.py`
 - All IOC values in human-readable output (markdown, HTML, terminal) must be defanged
 - All collectors must use a User-Agent header that identifies THEORY by name and links to the repository
 

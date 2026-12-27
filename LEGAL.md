@@ -1,7 +1,7 @@
 # THEORY — Regional Legal Addenda
 
 **Threatcraft Holdings LLC dba Threatcraft**
-Last updated: October 2026 (v2.0)
+Last updated: December 2026
 
 This document contains jurisdiction-specific legal provisions that supplement
 the main `DISCLAIMER.md`. Users in the applicable regions should read both
@@ -66,12 +66,13 @@ where THEORY is operated from.
 
 **Threatcraft is not a data controller or data processor** in respect
 of end users' use of THEORY. THEORY is a locally executed tool — Threatcraft
-Co. does not receive, store, or process any personal data entered by users
+does not receive, store, or process any personal data entered by users
 or returned by third-party APIs in connection with any specific user's session.
 
 Users who deploy THEORY in an organizational context and process personal
 data using its outputs are independently responsible for their own GDPR
-compliance obligations as data controllers.
+compliance obligations as data controllers. This includes the accounts of
+people who sign in to their installation (see EU.4).
 
 ## EU.3 Personal Data in Threat Intelligence (Recital 49 Basis)
 
@@ -98,7 +99,8 @@ authority.
 THEORY is designed with data minimization principles in mind:
 
 - No user query data is transmitted to or stored by Threatcraft
-- API keys and credentials remain local to the user's environment
+- API keys and credentials remain local to the user's environment. Each key is
+  sent only to the service it belongs to
 - Cached data is stored locally on the user's machine
 - No telemetry, usage tracking, or analytics data is collected by the tool
 - The persistent correlation graph (`output/graph/graph.json`, added in v2.0)
@@ -107,14 +109,20 @@ THEORY is designed with data minimization principles in mind:
   neither leaves the user's machine at all unless the user explicitly shares
   the file or uses an LLM-backed feature (`theory ask`, vendor synthesis,
   dossier overviews) that sends relevant context to the user's own
-  configured LLM provider.
+  configured LLM provider. THEORY uses a hosted provider only if the user
+  allows it (`THEORY_LLM=cloud` or `--llm cloud`).
+- If the user adds accounts for `theory serve`, account names, password hashes,
+  sessions and an activity log of who did what are stored in
+  `output/theory.db` on the machine THEORY runs on. The log keeps the most
+  recent 100,000 entries. None of it is transmitted to Threatcraft. Whoever
+  runs the installation is responsible for this data.
 
 ## EU.5 Third-Party API Processing
 
 When users configure THEORY with third-party API keys or use sources that
 require no key but still make outbound requests — including but not limited
 to OTX, Anthropic, OpenAI, GitHub, abuse.ch (ThreatFox/MalwareBazaar/URLhaus),
-GreyNoise, AbuseIPDB, VulDB, NVD, Shodan InternetDB, and urlscan.io — data
+GreyNoise, AbuseIPDB, NVD, Shodan InternetDB, and urlscan.io — data
 (such as an IP address, domain, or indicator value being enriched) may be
 transmitted to those providers. Users are responsible for ensuring that any
 such transmission complies with their own GDPR obligations and the terms of

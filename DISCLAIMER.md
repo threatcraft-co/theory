@@ -1,7 +1,7 @@
 # THEORY — Disclaimer and Limitation of Liability
 
 **Threatcraft Holdings LLC dba Threatcraft**
-Last updated: October 2026 (v2.0)
+Last updated: December 2026
 Governing entity jurisdiction: State of Delaware, United States
 
 ---
@@ -13,7 +13,7 @@ collects, normalizes, and synthesizes publicly available information from
 third-party sources including but not limited to MITRE ATT&CK, MISP Galaxy,
 CIRCL MISP, Malpedia, AlienVault OTX, SigmaHQ, YARA-Rules, ThreatFox,
 MalwareBazaar, URLhaus, GreyNoise, AbuseIPDB, Shodan InternetDB, urlscan.io,
-VulDB, NIST NVD, CISA, CISA KEV, and vendor research blogs.
+NIST NVD, CISA, CISA KEV, and vendor research blogs.
 
 As of v2.0, THEORY also maintains a **local persistent correlation graph**
 (`output/graph/graph.json`) that accumulates entities (indicators, techniques,
@@ -24,6 +24,17 @@ the graph is a file on the user's disk, and `theory ask` only ever queries
 that local file and the user's own optional personal-research notes — it does
 not send the graph's contents anywhere except to the user's own configured
 LLM provider, when that feature is used, subject to Section 8 below.
+
+THEORY can also run detection rules against publicly available recordings of
+attacks (`theory test-rules`, `theory coverage`) and copy a rule into a
+repository the user names (`theory save-rule`). A rule reported as "proven"
+fired on at least one recording. That is not a statement that it will detect
+an attack in any particular environment, or that it causes no false alarms.
+
+THEORY also includes an optional web page (`theory serve`) that the user runs
+on their own machine. If the user adds accounts, their names, password hashes,
+sessions and an activity log are stored in a local file. Threatcraft does not
+host this page and has no access to it.
 
 THEORY does not produce original threat intelligence research. All data
 surfaced by THEORY originates from external sources that Threatcraft does
@@ -181,21 +192,26 @@ the time of ingestion.
 ## 8. AI-Generated Content
 
 THEORY optionally uses large language model (LLM) APIs to synthesize vendor
-intelligence articles into analyst summaries, to write dossier overviews and
-executive summaries, and — via `theory ask` — to answer natural-language
+intelligence articles into analyst summaries, to write dossier overviews,
+executive summaries and suggestions in incident response playbooks, and — via `theory ask` — to answer natural-language
 questions grounded in the user's own locally-recorded data (the correlation
 graph and personal research notes). `theory ask` is designed to answer only
 from that local data and to say so when something is not recorded, but like
 any LLM-mediated feature it is still subject to the limitations below; it is
 not a guarantee against hallucination or misstatement of what the local data
-actually contains. Users should be aware that AI-generated content generally:
+actually contains.
+
+THEORY shows a sourced AI statement only when it finds the statement's quote in
+the source text. This compares words, not meaning, and does not check whether
+the source is right. AI-written suggestions, such as hunt ideas and containment
+steps, have no source to check and are labelled as suggestions. Users should be aware that AI-generated content generally:
 
 - May contain hallucinations, inaccuracies, omissions, or misattributions
   not present in the underlying source material
 - Does not constitute an authoritative or verified threat intelligence
   assessment
-- Should be independently verified against the original source articles,
-  which are linked in all THEORY-generated outputs
+- Should be independently verified against the original sources. Article
+  summaries link to the article they are based on
 - Is produced by third-party AI providers (including but not limited to
   Anthropic, OpenAI, or locally hosted models) subject to their respective
   terms of service, which the user is responsible for complying with

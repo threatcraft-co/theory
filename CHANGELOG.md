@@ -66,6 +66,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reports no longer call a technique covered because a public rule exists. The dossier meter now
   reads "Public rules available", and the `--detection-path` report says it compares tags only.
 - Three vendor feeds that were configured as `http://` now use `https://`.
+- The documentation matches the current code. Corrected on the way: a Claude or OpenAI key alone does
+  not turn on AI, `--output all` leaves out the playbook, executive summary and draft rules, and JSON
+  and STIX files hold real indicator values, like the CSV.
 
 ### Fixed
 
