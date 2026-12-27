@@ -1,6 +1,8 @@
 # Security Audit — June 2026
 
-A defense-in-depth review of THEORY's threat surfaces. The audit was performed against `main` at commit `31faaf6` (v1.0.0) and applied in [PR #TODO]. It was AI-assisted, with all findings reviewed and changes approved by the maintainer before merge — consistent with the AI-assisted-development disclosure in [`CREDITS.md`](../CREDITS.md).
+> **This is a dated record, kept as it was written.** It covers v1.0.0 and does not describe THEORY today. The web page, accounts, keychain storage, outbound request guard, quote-checked AI statements and rule testing all came later. For the current picture see [`SECURITY.md`](../SECURITY.md) and the Security entries in [`CHANGELOG.md`](../CHANGELOG.md). Since this audit, `pip-audit` has become a blocking check, dependencies are installed from hash-checked lock files, and the placeholder keys for paid sources were removed.
+
+A defense-in-depth review of THEORY's threat surfaces. The audit was performed against `main` at commit `31faaf6` (v1.0.0). It was AI-assisted, with all findings reviewed and changes approved by the maintainer before merge — consistent with the AI-assisted-development disclosure in [`CREDITS.md`](../CREDITS.md).
 
 The audit closes one open repository-hygiene issue ([#10](https://github.com/threatcraft-co/theory/issues/10)) and adds defense-in-depth in three areas explicitly named in [`SECURITY.md`](../SECURITY.md): prompt injection through the LLM synthesis path, XML parsing of attacker-influenceable feeds, and supply-chain hygiene.
 

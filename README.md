@@ -2,42 +2,44 @@
 
 [![CI](https://github.com/threatcraft-co/theory/actions/workflows/ci.yml/badge.svg)](https://github.com/threatcraft-co/theory/actions/workflows/ci.yml)
 
-**Multi-source threat actor intelligence for everyone — with memory.**
+**Open source threat intelligence: dossiers on threat actors, a memory of every run, and tests that show which detection rules work.**
 
-THEORY is an open-source alternative to enterprise threat intelligence platforms. It generates analyst-grade dossiers on threat actors by aggregating data from 20 free sources, 13 of which need no key at all — MITRE ATT&CK, MISP Galaxy, CIRCL MISP, Malpedia, AlienVault OTX, SigmaHQ, YARA-Rules, ThreatFox, MalwareBazaar, URLhaus, GreyNoise, AbuseIPDB, Shodan InternetDB, urlscan.io, VulDB, NVD, CISA, CISA KEV, and vendor research blogs — then synthesizes everything using an LLM into a clean executive overview and actor-specific intelligence summaries.
+THEORY collects what public sources say about a threat actor and merges it into one dossier that shows what each source contributed. It can draw on 20 sources: MITRE ATT&CK, MISP Galaxy, Malpedia, CISA advisories, CISA KEV, NVD, CIRCL MISP, AlienVault OTX, SigmaHQ, YARA-Rules, ThreatFox, MalwareBazaar, URLhaus, GreyNoise, AbuseIPDB, Shodan InternetDB, urlscan.io, vendor research blogs, your own notes, and VulDB, which is [switched off for now](#current-limits).
 
-As of v2.0, THEORY isn't stateless. Every run feeds a **persistent correlation graph** that accumulates across every query you've ever made, so you can ask "have I ever seen this IP?" or "is this actor connected to this CVE?" without re-running collection, track what's changed for an actor over time, and even watch one continuously.
+It runs on your own machine, from the command line or a local web page, and it does four things:
+
+- **Dossiers.** Techniques, malware, indicators, vulnerabilities and campaigns for an actor, in formats your other tools can read.
+- **Memory.** Every run feeds a correlation graph on your disk. Ask "have I ever seen this IP?" or "is this actor connected to this CVE?" without collecting again.
+- **Detection testing.** Run Sigma rules against recorded attacks to see which ones fire, and save the ones that do to your own repository.
+- **Optional AI.** A local model, or Claude or OpenAI if you allow it, writes summaries. A statement is shown only when THEORY finds its quote in the source.
 
 Built for threat intelligence analysts, detection engineers, security researchers, and students who believe good intelligence shouldn't require a six-figure subscription.
+
+> This page describes the `main` branch. It is ahead of the last release, v2.0.0: see [Unreleased](CHANGELOG.md#unreleased) for what is new.
 
 ---
 
 ## What THEORY produces
 
-For any supported threat actor, THEORY generates:
+For each actor, depending on the sources you choose:
 
-- **LLM-written synopsis** — 4-6 sentence executive overview synthesized from all available data, at the top of every dossier
-- **TTP table** — every known technique with tactic, confidence score, and detection guidance
-- **Detection opportunities** — Sigma rules mapped to actor TTPs and YARA rules matched to malware families, plus draft Sigma rule skeletons for every gap
-- **Malware inventory** — all associated families with full descriptions, sample hashes (MalwareBazaar), and YARA detection coverage
-- **IOC table** — deduplicated, defanged indicators from OTX, ThreatFox, MalwareBazaar, URLhaus, and CIRCL MISP with confidence scores and malware family attribution
-- **IP and domain enrichment** — GreyNoise noise/RIOT context, AbuseIPDB reputation scores, Shodan InternetDB open-port/CVE data, and urlscan.io scan history annotate every public IP and domain/URL indicator so analysts can distinguish real infrastructure from internet background radiation
-- **Vulnerability intelligence** — CVEs extracted from actor TTPs and cross-referenced against CISA KEV, NVD, and VulDB, with CVSS scores, exploit availability, and remediation status
-- **Recent intelligence** — LLM-synthesized summaries of recent vendor research articles, with source attribution and links
-- **Campaigns** — full campaign descriptions with dates and ATT&CK links
-- **Targeted sectors** and CISA advisories
-- **IR playbooks** — analyst-ready checklists with IOC blocks, detection checklists, hunt hypotheses, and containment guidance
-- **ATT&CK Navigator layers** — confidence-colored heatmaps importable directly into MITRE Navigator
-- **HTML dossiers** — self-contained, shareable intelligence reports that open in any browser
-- **Detection coverage gap reports** — compare actor TTPs against your local detection rules
+- **Source results** — what every source did: used, no data, failed or skipped, with the reason
+- **Techniques** — ATT&CK technique, tactic, confidence, and a public rule or ATT&CK's own detection advice
+- **Detection opportunities** — SigmaHQ rules matched to techniques, and YARA rules matched to malware families
+- **Malware and tools** — families with descriptions, and sample hashes from MalwareBazaar
+- **Indicators** — deduplicated and defanged, from OTX, ThreatFox, MalwareBazaar, URLhaus and CIRCL MISP, each with a confidence and an [attribution level](#indicator-attribution)
+- **IP and domain context** — GreyNoise, AbuseIPDB, Shodan InternetDB and urlscan.io
+- **Vulnerabilities** — CVEs a source links to this actor, marked if they are in CISA KEV, with CVSS scores from NVD
+- **Campaigns, targeted sectors and CISA advisories**
+- **With AI on** — an overview at the top, and summaries of recent vendor articles
 
-And, persisted across every run rather than per-dossier:
+Output formats: terminal, markdown, JSON, STIX 2.1, IOC CSV, HTML, ATT&CK Navigator layer, incident response playbook (markdown or Jira), executive summary, and draft Sigma rules.
 
-- **A correlation graph** you can query directly — by indicator, technique, CVE, or attack type — with or without re-running collection
-- **Change tracking** — what's new or different for an actor since the last time you checked, on demand or continuously
-- **Grounded Q&A** — ask a question in plain English and get an answer sourced only from what THEORY has actually recorded
+Across runs:
 
-Output formats: terminal dossier, markdown, JSON, STIX 2.1 (for MISP/OpenCTI/Sentinel), IOC CSV, HTML, ATT&CK Navigator, IR playbook (markdown or Jira), and Sigma rule skeletons.
+- **A correlation graph** you can query by indicator, technique, CVE or attack type
+- **Change tracking** — what is different for an actor since last time, on demand or on a timer
+- **Questions in plain English**, answered only from what THEORY has recorded
 
 ---
 
@@ -56,7 +58,7 @@ source .venv/bin/activate
 theory --actor APT28
 ```
 
-`setup.sh` asks before each download and lets you skip every API key; 13 of the 20 sources need none. Run it again whenever something seems to be missing. `./setup.sh --check`, or `theory setup --check`, only reports.
+`setup.sh` asks before each download (about 130 MB in total) and lets you skip every API key; 13 of the 20 sources need none. Run it again after an update, or whenever something seems to be missing. `./setup.sh --check`, or `theory setup --check`, only reports.
 
 On Windows, or to do it by hand, replace step 2 with:
 
@@ -68,9 +70,9 @@ pip install --no-build-isolation --no-deps -e .
 theory setup
 ```
 
-That's it. Your first dossier renders in the terminal and saves to `output/dossiers/apt28.md` — and the run is now in your local correlation graph at `output/graph/graph.json`, ready to query.
+Your first dossier is shown in the terminal and saved to `output/dossiers/apt28.md`. The run is also in your correlation graph, `output/graph/graph.json`, ready to query. To work in the browser instead, run `theory serve`.
 
-Want a guided tour instead? `./demo.sh` walks through identity resolution, a dossier, attribution levels, every output format, the graph and change tracking, in a throwaway workspace that ignores your API keys.
+Want a guided tour instead? `./demo.sh` walks through identity resolution, a dossier, attribution levels, every output format, the graph and change tracking, in a throwaway workspace. It uses only sources that need no key.
 
 ```bash
 # Ask the graph directly, any time after that first run
@@ -82,7 +84,7 @@ theory ask "what do we know about APT28's malware?"
 
 ## Sources
 
-20 sources, 13 of which need no API key or signup at all.
+13 of the 20 sources need no API key. Two of those need something else from you: `vendor` needs an AI provider, and `personal` reads your own notes.
 
 <!-- BEGIN GENERATED SOURCE TABLE -->
 | Source | What it adds | Auth | Cache |
@@ -109,12 +111,18 @@ theory ask "what do we know about APT28's malware?"
 | `urlscan_io` | urlscan.io public scan history for domains/URLs (free, no auth) | `URLSCAN_API_KEY` (optional) | 24 hours |
 <!-- END GENERATED SOURCE TABLE -->
 
-`shodan_internetdb` is **not** the paid Shodan search API — it's Shodan's own free, keyless InternetDB lookup service, a deliberately different thing. The paid Shodan and Censys APIs remain unimplemented; the `internet-scan` extra that declared their SDKs was removed in v2.0, since nothing imported them. VirusTotal was considered and skipped in favor of urlscan.io, which covers similar ground without a signup.
+`shodan_internetdb` is Shodan's free InternetDB lookup, not the paid Shodan search API. THEORY has no support for the paid Shodan API, Censys or VirusTotal.
 
 ```bash
-# Live status of all sources
+# Every source, with the key it needs and how long answers are cached
 theory --list-sources
 ```
+
+### Current limits
+
+- **VulDB is skipped.** Its general search does not show that an actor used a vulnerability, so it stays out of dossiers until THEORY uses VulDB's threat actor data.
+- **Not every source has been confirmed against the live service** since the latest changes. The automated tests use recorded and simulated replies. OTX, the abuse.ch sources, Malpedia, CISA advisories and the vendor feeds are the main ones still to confirm. The **Source Results** table in each dossier shows what worked in your run. If a source fails, please [open an issue](https://github.com/threatcraft-co/theory/issues).
+- **A setup check only shows that a key is present**, not that the service accepts it.
 
 ---
 
@@ -129,7 +137,7 @@ theory --actor "Forest Blizzard"    # same actor, different name
 
 ### Choosing sources
 ```bash
-# Default (mitre + cisa + cisa_kev + malpedia + misp_galaxy, no auth needed)
+# Default (mitre + misp_galaxy + malpedia + cisa + cisa_kev, no key needed)
 theory --actor APT28
 
 # Add community IOCs
@@ -144,14 +152,14 @@ theory --actor APT28 --sources mitre,malpedia,threatfox,malware_bazaar,urlhaus
 # IP + domain enrichment (GreyNoise, AbuseIPDB, Shodan InternetDB, urlscan.io)
 theory --actor APT28 --sources mitre,otx,threatfox,greynoise,abuseipdb,shodan_internetdb,urlscan_io
 
-# Vulnerability intelligence (CISA KEV + NVD + VulDB)
-theory --actor APT28 --sources mitre,cisa_kev,nvd,vuldb
+# Vulnerability intelligence (CISA KEV + NVD)
+theory --actor APT28 --sources mitre,cisa_kev,nvd
 
 # Your own research alongside public sources
 theory --actor APT28 --sources personal,mitre,cisa
 
-# Everything, with vendor intelligence synthesis (requires LLM key in .env)
-theory --actor APT28 --sources mitre,cisa,cisa_kev,malpedia,misp_galaxy,circl_misp,otx,nvd,sigma,yara,threatfox,malware_bazaar,urlhaus,greynoise,abuseipdb,shodan_internetdb,urlscan_io,vuldb,vendor
+# Everything, with vendor article summaries (needs an AI provider, see below)
+theory --actor APT28 --sources mitre,cisa,cisa_kev,malpedia,misp_galaxy,circl_misp,otx,nvd,sigma,yara,threatfox,malware_bazaar,urlhaus,greynoise,abuseipdb,shodan_internetdb,urlscan_io,vendor
 ```
 
 ### Output formats
@@ -162,7 +170,7 @@ theory --actor APT28
 # Raw JSON profile
 theory --actor APT28 --output json
 
-# STIX 2.1 bundle (import into MISP, OpenCTI, Sentinel)
+# STIX 2.1 bundle (for MISP, OpenCTI and others, see "STIX 2.1 Export")
 theory --actor APT28 --output stix
 
 # IOC-only CSV (for SIEM lookup tables)
@@ -180,16 +188,17 @@ theory --actor APT28 --sources mitre,sigma --output playbook
 # IR playbook in Jira wiki markup
 theory --actor APT28 --sources mitre,sigma --output playbook --playbook-format jira
 
-# Non-technical executive summary (BLUF format, requires LLM key)
+# Non-technical executive summary (BLUF format, needs an AI provider)
 theory --actor APT28 --output exec
 
 # Executive summary with sector context
 theory --actor "Lazarus Group" --output exec --sector finance
 
-# Draft Sigma rule skeletons for every detection gap
+# Draft Sigma rules for techniques with no public rule
 theory --actor APT28 --sources mitre,sigma --output sigma-skeleton
 
-# All formats at once
+# Dossier, JSON, STIX, CSV, Navigator and HTML at once
+# (not the playbook, executive summary or draft rules)
 theory --actor APT28 --output all
 
 # Print only — don't write files, don't touch the correlation graph
@@ -225,7 +234,7 @@ theory ask "is APT28 connected to T1566?"
 theory ask "what are my own notes on Lazarus Group?"
 ```
 
-Answers come **only** from what THEORY has actually recorded — the persistent graph and your personal research notes — never from the model's own training data passed off as current intel. Works with any configured LLM provider (Claude, OpenAI, Ollama) via a provider-agnostic tool-calling protocol. Each answer lists the records it rests on; see [How AI statements are checked](#how-ai-statements-are-checked).
+Answers come **only** from what THEORY has actually recorded — the persistent graph and your personal research notes — never from the model's own training data passed off as current intel. Works with Ollama, Claude or OpenAI, under the same [AI policy](#where-your-data-goes) as everything else. Your notes are looked up by the actor they are tagged with. Each answer lists the records it rests on; see [How AI statements are checked](#how-ai-statements-are-checked).
 
 ### Change tracking — `theory diff` and `--watch`
 ```bash
@@ -260,11 +269,13 @@ Two-layer, gitignored indirection: a small redirect file (in your OS user-config
 # Compare actor TTPs against your local detection rules
 theory --actor APT28 --sources mitre,sigma --detection-path ~/my-sigma-rules
 
-# Output: coverage %, covered techniques, and gaps sorted by confidence
+# Output: share of techniques tagged in a rule, and the gaps sorted by confidence
 
-# Turn every gap into a starting-point Sigma rule (logsource/selection left as TODO)
-theory --actor APT28 --sources mitre,sigma --output sigma-skeleton
+# Test whether rules fire on recorded attacks
+theory coverage --actor APT28 --rules ~/my-sigma-rules
 ```
+
+See [Detection coverage](#detection-coverage) for what each one tells you.
 
 ### Browse what's available
 ```bash
@@ -276,19 +287,27 @@ theory --list-sources   # all 20 sources with auth and cache info
 ```bash
 # Refresh ATT&CK bundle, Sigma rules, YARA rules, MISP Galaxy cluster, and CISA KEV catalog
 theory --update-bundles
+
+# Find out what is missing or out of date, and fix it
+theory setup
+
+# Show the installed version
+theory --version
 ```
+
+`--update-bundles` refreshes the Sigma and YARA rules only once they have been downloaded. To run it on a schedule, see [docs/SCHEDULED_UPDATES.md](docs/SCHEDULED_UPDATES.md).
 
 ### Verbose / debug mode
 ```bash
 theory --actor APT28 --sources mitre,cisa --verbose
 ```
 
-### Optional local web UI
+### Web page
 ```bash
-theory serve                     # localhost:8088, opens browser
+theory serve                     # localhost:8088, opens your browser
 ```
 
-Same pipeline as the CLI, nothing leaves your machine. See `server/README.md`. (The v2.0 graph queries, `theory ask`, `diff`, and `--watch` are CLI-only for now.)
+Create dossiers, open past ones, and manage API keys and people. It runs the same collection as the command line and listens only on this machine. The graph queries, `theory ask`, `theory diff`, `--watch` and the rule testing commands are command line only for now. See [server/README.md](server/README.md).
 
 ---
 
@@ -360,11 +379,11 @@ Widely-used tooling is not attribution evidence.
 
 ## Where your data goes
 
-THEORY is local-first: dossiers, the correlation graph, your personal notes and every cache stay on your machine. Two things can send data out, and you control both.
+Dossiers, the correlation graph, your personal notes, accounts and every cache stay on the machine THEORY runs on. There is no telemetry. Two things can send data out, and you control both.
 
 **1. Source lookups.** Each source you enable is queried over HTTPS. Collectors that look an actor or malware family up (Malpedia, OTX, ThreatFox and so on) send that name; ATT&CK, Sigma and YARA run from local copies after `--update-bundles`. The enrichment sources send the **indicator itself** to a third party: public IPs to GreyNoise, AbuseIPDB and Shodan InternetDB, and domains/URLs to urlscan.io. If an indicator is sensitive (for instance one from your own incident), leave those sources out with `--sources`. Private and reserved addresses are never sent. Each API key is sent only to the service it belongs to.
 
-**2. LLM synthesis.** This is the one part that can send the *whole actor profile* off your machine. It is opt-in by provider class:
+**2. AI.** This is the one part that can send the *whole actor profile* off your machine. It is opt-in by provider class:
 
 ```bash
 theory --actor APT28 --llm off      # no synthesis at all
@@ -372,9 +391,13 @@ theory --actor APT28 --llm local    # on-machine models only (Ollama) — the de
 theory --actor APT28 --llm cloud    # allow Claude / OpenAI
 ```
 
-Set `THEORY_LLM` in `.env` to make a choice permanent. The default is `local`: simply having `ANTHROPIC_API_KEY` in your environment is not taken as consent to send actor profiles — including anything derived from `--sources personal` — to a third party on every run. When a cloud key is configured but the policy declines it, THEORY says so and names the flag.
+`local` refuses an Ollama server on another machine. Set `THEORY_LLM` in `.env` to make a choice permanent; `theory ask` follows it too. The default is `local`: simply having `ANTHROPIC_API_KEY` in your environment is not taken as consent to send actor profiles — including anything derived from `--sources personal` — to a third party on every run. When a cloud key is configured but the policy declines it, THEORY says so and names the flag.
+
+Every outbound request goes through one guard, `theory/safe_http.py`. It allows only HTTPS, refuses private and cloud-metadata addresses, and drops API keys when a redirect leaves the original site. A local Ollama server is the exception.
 
 ---
+
+## Accounts and API keys
 
 ### Letting a team sign in
 
@@ -384,6 +407,8 @@ Set `THEORY_LLM` in `.env` to make a choice permanent. The default is `local`: s
 theory users add ada --role admin      # the first account must be an admin
 theory users add bob --role analyst
 theory users                           # who can sign in
+theory users role bob admin            # change what someone may do
+theory users disable bob               # and `enable`
 ```
 
 | Role | Can |
@@ -392,9 +417,9 @@ theory users                           # who can sign in
 | Analyst | Also create dossiers |
 | Admin | Also manage API keys, settings and people, and see the activity log |
 
-Passwords need 15 characters or more. People are signed out after 8 hours without use, and once a day regardless. Disabling someone or changing their role takes effect at once. If an admin forgets their password, run `theory users password NAME` on the machine THEORY runs on.
+Everyone can change their own password. Passwords need 15 characters or more. People are signed out after 8 hours without use, and once a day regardless. Disabling someone or changing their role takes effect at once. If an admin forgets their password, run `theory users password NAME` on the machine THEORY runs on.
 
-Accounts, sessions and the activity log are in `output/theory.db`. THEORY still answers only on the machine it runs on. Opening it to a network needs HTTPS, which is planned.
+Accounts, sessions and the activity log are in `output/theory.db`. THEORY still listens only on the machine it runs on. To reach it from elsewhere, put a tunnel with its own access check in front of it: see [A public address](server/README.md#a-public-address). Serving HTTPS itself, single sign-on and GitHub sign-in are planned, not built.
 
 ### Where API keys are kept
 
@@ -413,15 +438,22 @@ This keeps keys out of backups, synced folders and commits. It does not stop a m
 
 ---
 
-## LLM Actor Synopsis
+## AI summaries
 
-Every dossier opens with an **Intelligence Overview** — a 4-6 sentence executive synopsis written by Claude (or your configured LLM) using the full aggregated profile as context.
+AI is optional. Without it you still get the full dossier, minus the written overview and article summaries.
 
-The synopsis:
-- Uses the name you queried, not aliases
-- Covers origin, motivations, target sectors, signature TTPs, notable malware, and recent activity
-- Works with or without `--sources vendor` — synthesizes from structured MITRE data alone if needed
-- Appears at the top of both the terminal output and the markdown file
+```bash
+# Free, and nothing leaves your machine: install Ollama from https://ollama.com, then
+ollama pull llama3.2
+
+# Or a hosted provider, with your own paid key. Profiles are sent to it.
+echo "THEORY_LLM=cloud" >> .env
+theory keys set ANTHROPIC_API_KEY       # or OPENAI_API_KEY
+```
+
+THEORY tries Claude, then OpenAI, then Ollama, and uses the first one the policy allows and that is available. Set `THEORY_LLM_PROVIDER` to `claude`, `openai` or `ollama` to choose.
+
+With AI on, a dossier opens with an **Intelligence Overview**: a short summary of origin, motives, targets, techniques, malware and recent activity, written from the collected profile. It works with or without `--sources vendor`. The same provider writes article summaries, `--output exec`, the advice in playbooks, and `theory ask` answers.
 
 ### How AI statements are checked
 
@@ -435,56 +467,29 @@ Reports show the quotes, and how many statements were removed. If nothing passes
 
 This compares words, not meaning. A statement can still misread a real quote, so read the quote before you rely on it. It also cannot tell whether the source itself is right.
 
-**LLM provider resolution order:** Claude → OpenAI → Ollama. Set `THEORY_LLM_PROVIDER` in `.env` to override, or leave blank to auto-detect. Ollama runs fully offline. The same provider resolution backs `theory ask` and the LLM-generated playbook/exec-summary content.
+---
+
+## Vendor articles
+
+With `vendor` in your sources, THEORY reads recent posts from a list of 50 security research blogs, such as Google Threat Intelligence (Mandiant), Unit 42, Microsoft, CrowdStrike, Kaspersky, Check Point Research and Proofpoint. It picks the ones that mention your actor, and uses AI to summarise what each says about them.
+
+```bash
+theory --actor "Lazarus Group" --sources mitre,malpedia,otx,vendor --llm cloud
+```
+
+Leave out `--llm cloud` to use a local model. The dossier gets a **Recent Intelligence** section with a summary, the source and a link for each article. Blogs change address and block readers from time to time, so some may return nothing.
 
 ---
 
-## Vendor Intelligence Synthesis
+## Sigma and YARA rules
 
-When you add `vendor` to your sources, THEORY fetches recent articles from 50 threat research blogs (Mandiant, Google TAG, Unit 42, Secureworks, Recorded Future, CrowdStrike, Kaspersky GReAT, Check Point Research, Sophos, Proofpoint, and more) and uses an LLM to synthesize what each article reveals about your actor specifically. Sites without an RSS feed can be ingested via a sitemap-based feed type instead — see "Adding custom feeds" below.
-
-```bash
-# Choose a provider in .env, and save its key in the keychain
-echo "THEORY_LLM_PROVIDER=claude" >> .env
-theory keys set ANTHROPIC_API_KEY
-
-# Run with synthesis
-theory --actor "Lazarus Group" --sources mitre,malpedia,otx,vendor
-```
-
-The dossier includes a **Recent Intelligence** section with actor-specific summaries, source attribution, and direct links to original articles.
-
----
-
-## Sigma Detection Rules
-
-THEORY uses a local clone of the SigmaHQ repository — no rate limits, no API, instant results.
+THEORY keeps local copies of [SigmaHQ](https://github.com/SigmaHQ/sigma) (log-based detection, about 65 MB) and [Yara-Rules](https://github.com/Yara-Rules/rules) (file and memory detection, about 10 MB). Searching them needs no network and has no rate limit. `./setup.sh` offers to download them; otherwise the first run that needs them does. Both need git.
 
 ```bash
-# First run clones the repo (~150MB, ~1-2 minutes, one time only)
-theory --actor APT28 --sources mitre,sigma --no-save
-
-# Every subsequent run is instant
-theory --actor APT28 --sources mitre,sigma --no-save
+theory --actor APT28 --sources mitre,malpedia,sigma,yara
 ```
 
-Detection rules are linked directly to actor TTPs in the dossier. Techniques with no matching rule show up in the detection-coverage gap analysis below, and can be turned into draft rule skeletons with `--output sigma-skeleton`. See `docs/SIGMA_RATE_LIMITS.md` for full architecture details.
-
----
-
-## YARA Rules
-
-Where Sigma covers log-based and network detection, YARA covers file-based and memory detection. THEORY uses a local clone of the Yara-Rules/rules repository — no rate limits, no API, instant results.
-
-```bash
-# First run clones the repo (~50MB, ~1 minute, one time only)
-theory --actor APT28 --sources mitre,malpedia,yara --no-save
-
-# Every subsequent run is instant
-theory --actor APT28 --sources mitre,malpedia,yara --no-save
-```
-
-YARA rules are matched to malware family names in the actor profile (from MITRE, Malpedia, and MISP Galaxy) and attached to the corresponding malware entries in the dossier. Sigma and YARA together give complete detection coverage: network AND endpoint.
+Sigma rules are matched to techniques by their ATT&CK tag, up to 10 for each technique. YARA rules are matched to malware by family name. A match means a rule exists, not that it works: see [Do the rules fire?](#do-the-rules-fire) More detail is in [docs/SIGMA_RATE_LIMITS.md](docs/SIGMA_RATE_LIMITS.md).
 
 ---
 
@@ -525,14 +530,13 @@ theory --actor APT28 --sources mitre,malpedia,threatfox,malware_bazaar,urlhaus
 
 ## Vulnerability Intelligence
 
-CVEs mentioned in MITRE ATT&CK technique and campaign descriptions are extracted automatically and cross-referenced against three sources:
+THEORY lists a CVE only when a source links it to the actor: ATT&CK's text about what that actor did, or a CISA advisory about them. CVEs that ATT&CK names as general examples of a technique are left out. Two sources add detail:
 
-- **CISA KEV** — flags confirmed-exploited CVEs and ransomware associations (1,600+ entries). Free, no auth.
+- **CISA KEV** — flags confirmed-exploited CVEs and ransomware associations (more than 1,800 entries). Free, no auth.
 - **NVD** — CVSS scores and vectors, CWE classification, and reference links for CVEs already in the profile. Free; an optional `NVD_API_KEY` raises the rate limit from 5 to 50 requests/30s.
-- **VulDB** — actor-to-CVE correlation with exploitability and exploit-pricing data. Requires `VULDB_API_KEY` (free tier: 50 credits/day).
 
 ```bash
-theory --actor APT28 --sources mitre,cisa_kev,nvd,vuldb
+theory --actor APT28 --sources mitre,cisa_kev,nvd
 ```
 
 Once a CVE is in the graph, you can query it directly — see "Cross-run graph queries" above.
@@ -550,11 +554,13 @@ theory --actor APT28 --sources mitre,malpedia,otx --output html
 
 Features: collapsible sections, sortable TTP table, tactic filter buttons, IOC freshness indicators (fresh/aging/stale), malware cards, vendor intel cards, and a confidence summary header. Shareable as a single file.
 
+Opened through `theory serve`, a report is shown without scripts, because it contains text from third parties. Sorting and filtering work when you open the file itself.
+
 ---
 
 ## ATT&CK Navigator Export
 
-THEORY exports ATT&CK Navigator v4.5 layers, color-coded by confidence level (HIGH=red, MEDIUM=amber, LOW=yellow). Techniques with Sigma coverage get a score boost.
+THEORY exports ATT&CK Navigator v4.5 layers, color-coded by confidence level (HIGH=red, MEDIUM=amber, LOW=yellow). The comment on each technique names a matching public Sigma rule, if there is one.
 
 ```bash
 theory --actor APT28 --sources mitre,malpedia,otx --output navigator
@@ -583,14 +589,16 @@ theory --actor APT28 --sources mitre,sigma --output playbook --playbook-format j
 Playbook sections:
 - **Immediate IOC Blocks** — FRESH and AGING indicators formatted for firewall/SIEM
 - **Detection Checklist** — TTPs as checkboxes with Sigma rule links, grouped by tactic
-- **Hunt Hypotheses** — LLM-generated plain-language hunt queries per high-confidence TTP
-- **Malware Reference** — known families, types, and hashes
-- **Containment Guidance** — LLM-generated, sector-aware response steps (use `--sector` to tailor)
+- **Hunt Hypotheses** — AI-written hunt ideas for the highest-confidence techniques
+- **Malware Reference** — known families and tools, with a short description
+- **Containment Guidance** — AI-written response steps (use `--sector` to tailor them)
 - **References** — all source URLs cited in the profile
+
+The two AI-written sections appear only when AI is on, and are labelled as suggestions. Check them before you act.
 
 ---
 
-## Detection Coverage Gap Analysis
+## Detection coverage
 
 Compare an actor's TTPs against your local detection rules to find where you lack coverage.
 
@@ -598,7 +606,7 @@ Compare an actor's TTPs against your local detection rules to find where you lac
 theory --actor APT28 --sources mitre,sigma --detection-path ~/my-sigma-rules
 ```
 
-THEORY greps your detection directory for each technique ID and reports:
+THEORY searches your rule files for each technique ID and reports:
 - Percentage of techniques tagged in a rule, with a visual bar
 - **Gaps** — techniques with no local rule, sorted by confidence (HIGH first)
 - **Tagged in a rule** — techniques a local rule claims to detect
@@ -621,6 +629,8 @@ Both commands run your Sigma rules against the recorded attack logs SigmaHQ publ
 
 Where a public SigmaHQ rule is proven for a technique you are missing, it is suggested. Without `--rules`, `coverage` measures SigmaHQ's public rules instead of yours.
 
+With SigmaHQ's public rules in December 2026, APT28 has 93 techniques: 37 proven, 30 with an unproven rule and 26 with none.
+
 To keep a proven rule, save it to your own rules repository:
 
 ```bash
@@ -633,38 +643,38 @@ Limits: "proven" means the rule caught at least one real example. Techniques com
 
 ### Reports and starter rules
 
-The tag comparison saves a markdown report to `output/dossiers/<actor>_coverage_gap.md`. Turn every gap directly into a starting-point Sigma rule:
+The tag comparison saves a markdown report to `output/dossiers/<actor>_coverage_gap.md`. To get a draft rule for every technique that has no public SigmaHQ rule:
 
 ```bash
 theory --actor APT28 --sources mitre,sigma --output sigma-skeleton
 # writes: output/dossiers/<actor>_sigma_skeletons.yml
 ```
 
-Skeletons are deliberately boilerplate-only — title, rule ID, status, ATT&CK tags, and references are filled in, but `logsource` and `detection.selection` are left as explicit `TODO` markers for you to fill in from your own environment. THEORY has no way to know your log sources, and a plausible-looking fabricated rule is worse than a blank one.
+The drafts are based on SigmaHQ's rules, not on the folder you give `--detection-path`. Keep `sigma` in the sources, or every technique counts as a gap. They are deliberately boilerplate-only — title, rule ID, status, ATT&CK tags, and references are filled in, but `logsource` and `detection.selection` are left as explicit `TODO` markers for you to fill in from your own environment. THEORY has no way to know your log sources, and a plausible-looking fabricated rule is worse than a blank one.
 
 ---
 
 ## IOC Safety
 
-All URLs, domains, and IPs in THEORY dossiers are automatically defanged using industry-standard notation — `hxxp://`, `[.]` — so they cannot be accidentally clicked or resolved in any markdown renderer, browser, or IDE preview.
+URLs, domains and IPs in the terminal, markdown, HTML and playbook outputs are defanged using industry-standard notation — `hxxp://`, `[.]` — so they cannot be accidentally clicked or resolved in any markdown renderer, browser, or IDE preview.
 
-The IOC CSV export (`--output csv`) retains raw values for SIEM ingestion, where your platform handles the defanging.
+The CSV, JSON and STIX files keep the real values, because other tools need them. Handle those files with care.
 
 ---
 
 ## Adding custom feeds
 
-Add your own RSS feeds to `theory/data/feeds.yaml` (or a `config/feeds.yaml` in your working directory, which overrides it):
+Add your own RSS feeds to `theory/data/feeds.yaml`, or to a copy at `config/feeds.yaml` in your working directory. The copy replaces the built-in list, so start from the whole file:
 
 ```yaml
 custom:
-  - name: My Internal TI Feed
-    url: https://internal.company.com/threat-intel
-    rss: https://internal.company.com/threat-intel/rss
+  - name: My Threat Intel Feed
+    url: https://intel.example.com/blog
+    rss: https://intel.example.com/blog/rss
     type: rss
     tier: 2
     apt_focus: true
-    tags: [internal, custom]
+    tags: [custom]
     enabled: true
 ```
 
@@ -684,16 +694,19 @@ custom:
 
 THEORY fetches the sitemap, filters by `url_pattern`, sorts by recency, and follows one level of sitemap indexes (gzipped sitemaps supported).
 
+Feeds must use HTTPS and a public address. THEORY refuses to connect to addresses inside a private network.
+
 ---
 
 ## STIX 2.1 Export
 
-THEORY produces valid STIX 2.1 bundles importable into:
+THEORY writes a STIX 2.1 bundle to a file, for you to import:
 
-- **MISP** — import via `Events → Import → STIX 2.x`
-- **OpenCTI** — import via the STIX connector
-- **Splunk Enterprise Security** — via the TAXII connector
-- **Microsoft Sentinel** — via the Threat Intelligence data connector
+- **MISP** and **OpenCTI** import STIX 2.1 files
+- **Splunk Enterprise Security** accepts [uploaded STIX files](https://help.splunk.com/en/splunk-enterprise-security-7/administer/7.3/threat-intelligence/upload-a-stix-or-openioc-structured-threat-intelligence-file-in-splunk-enterprise-security)
+- **Microsoft Sentinel** [imports a plain list of STIX objects](https://learn.microsoft.com/en-us/azure/sentinel/indicators-bulk-file-import), not a bundle, and only some object types. Take the list out of the bundle's `objects` field
+
+The tests check bundles with the reference `stix2` library. Imports into these products have not been tested yet. THEORY does not push data to them or run a TAXII server. A Splunk connection is planned.
 
 ```bash
 theory --actor APT28 --sources mitre,malpedia,otx --output stix
@@ -705,88 +718,61 @@ theory --actor APT28 --sources mitre,malpedia,otx --output stix
 ## Architecture
 
 ```
-theory/                              ← Python package (CLI entry point)
-  __init__.py                        ← public API: main(), run()
-  __main__.py                        ← enables python -m theory
-  _cli.py                            ← pipeline orchestrator and CLI
-  _version.py                        ← version string
-  actors.py                          ← actor identity vs recall resolution (exact match, never substring)
-  attribution.py                     ← three attribution levels: actor / family / shared_tool
-  sources.py                         ← the one source registry (CLI, web UI and README table derive from it)
-  paths.py                           ← every filesystem location (config, cache, output, graph)
-  schema.py                          ← profile schema
-  http_client.py                     ← shared HTTPS client: retries, size cap, typed errors, no secrets in logs
-  disk_cache.py                      ← shared TTL cache: caches real answers, never failures
-  _net.py                            ← validated, atomic downloads for --update-bundles
-  bundles.py                         ← which data files are downloaded, and from where
-  setup_cli.py                       ← `theory setup`: finds what is missing and offers to fix it
-  data/                              ← packaged config: actors.yaml, feeds.yaml,
-                                       detection_repos.yaml, shared_tooling.yaml
-                                       (a ./config/ or $THEORY_CONFIG_DIR copy of any file overrides it)
+setup.sh                   ← installs the locked packages, then runs `theory setup`
+demo.sh                    ← guided tour in a throwaway workspace
 
-collectors/
-  base.py                            ← base collector class
-  mitre_attack.py                    ← MITRE ATT&CK (local STIX bundle)
-  cisa_advisories.py                 ← CISA advisories
-  cisa_kev.py                        ← CISA KEV catalog cross-referencing
-  misp_galaxy.py                     ← MISP Galaxy threat-actor cluster
-  circl_misp.py                      ← CIRCL OSINT MISP feed
-  malpedia.py                        ← Malpedia malware database
-  alienvault_otx.py                  ← AlienVault OTX pulses and IOCs
-  nvd.py                             ← NIST NVD CVE enrichment
-  sigma_rules.py                     ← SigmaHQ local clone (no rate limits)
-  yara_rules.py                      ← YARA-Rules local clone (file/memory detection)
-  threatfox.py                       ← ThreatFox IOC database (network C2)
-  malware_bazaar.py                  ← MalwareBazaar sample hashes (file IOCs)
-  urlhaus.py                         ← URLhaus malware distribution URLs
-  _abusech.py                        ← shared abuse.ch reply handling (query_status allowlist)
-  greynoise.py                       ← GreyNoise IP noise/RIOT enrichment
-  abuseipdb.py                       ← AbuseIPDB IP reputation enrichment
-  shodan_internetdb.py               ← Shodan InternetDB IP enrichment (free, keyless)
-  urlscan_io.py                      ← urlscan.io domain/URL scan-history enrichment
-  _enrich.py                         ← shared per-indicator enrichment loop (cache, pacing, stop on 429)
-  _ip.py                             ← is_public_ip(): which IPs may be sent to third parties
-  vuldb.py                           ← VulDB actor-CVE correlation
-  vendor_intel.py                    ← RSS/sitemap feed fetcher + relevance scorer
-  intelligence_synthesizer.py        ← LLM provider abstraction + synthesis
-  intelligence_agent.py              ← provider-agnostic tool-calling loop (`theory ask`)
-  personal_intel.py                  ← gitignored personal research redirect
+theory/                    ← the Python package
+  _cli.py                  ← command line, and the pipeline that builds a dossier
+  sources.py               ← the one source registry (command line, web page and README table use it)
+  source_status.py         ← what each source did in a run
+  actors.py                ← which actor a name means (exact match, never substring)
+  attribution.py           ← three attribution levels: actor / family / shared_tool
+  claims.py                ← checks every AI statement against its source
+  safe_http.py             ← the only way out to the network, and its rules
+  http_client.py           ← HTTPS client: retries, size cap, no secrets in logs
+  disk_cache.py            ← caches real answers, never failures
+  keys.py, keys_cli.py     ← API keys: environment, system keychain, .env
+  accounts.py, users_cli.py ← people, roles, sessions and the activity log (SQLite)
+  setup_cli.py             ← `theory setup`: finds what is missing and offers to fix it
+  bundles.py, _net.py      ← which data files are downloaded, checked and swapped in
+  detection_cli.py         ← `theory coverage`, `test-rules` and `save-rule`
+  detection/               ← runs Sigma rules on recorded attacks, saves proven rules
+  paths.py                 ← every file location
+  schema.py                ← profile schema
+  data/                    ← actors.yaml, feeds.yaml, detection_repos.yaml, shared_tooling.yaml
+                             (a copy in ./config/ or $THEORY_CONFIG_DIR overrides each file)
+
+collectors/                ← one file for each source, plus:
+  _abusech.py, _enrich.py, _ip.py  ← shared helpers: abuse.ch replies, lookups, IP filtering
+  intelligence_synthesizer.py      ← AI providers, the off / local / cloud policy, summaries
+  intelligence_agent.py            ← the lookup loop behind `theory ask`
+  personal_intel.py                ← your own notes
+
+mappers/                   ← turn ATT&CK and CISA data into the common schema
 
 processors/
-  normalizer.py                      ← Schema validation and normalization
-  deduplicator.py                    ← Cross-source dedup + confidence scoring
-  correlator.py                      ← cross-referenced views: kill chain, coverage, priority actions
-  graph.py                           ← persistent correlation graph + multi-axis queries
-  diff.py                            ← change-tracking engine (`theory diff` / `--watch`)
-  sigma_skeleton.py                  ← draft Sigma rule generation for detection gaps
+  normalizer.py            ← validates and normalises records
+  deduplicator.py          ← merges sources and scores confidence
+  correlator.py            ← kill chain, rule coverage, priority actions
+  graph.py                 ← correlation graph and its queries
+  diff.py                  ← change tracking (`theory diff`, `--watch`)
+  sigma_skeleton.py        ← draft Sigma rules
 
-mappers/
-  mitre.py                           ← MITRE ATT&CK mapper
-  cisa.py                            ← CISA mapper
+reporters/                 ← terminal and markdown, JSON, STIX, CSV, HTML, Navigator, playbook
+  common.py, evidence.py   ← shared wording, and how AI quotes are shown
 
-reporters/
-  dossier.py                         ← Rich terminal + markdown output
-  json_reporter.py                   ← JSON profile export (rotates .previous.json for diffing)
-  stix_reporter.py                   ← STIX 2.1 bundle export
-  csv_reporter.py                    ← IOC-only CSV export
-  html_reporter.py                   ← Self-contained HTML dossier
-  navigator_reporter.py              ← ATT&CK Navigator layer export
-  playbook_reporter.py               ← IR playbook (markdown + Jira)
+server/                    ← the web page (`theory serve`, FastAPI): see server/README.md
 
-server/                              ← optional local web UI (`theory serve`, FastAPI + SSE; experimental)
-
+requirements/              ← lock files: exact versions with hashes
 scripts/
-  build_actor_identities.py          ← regenerates theory/data/actors.yaml (identity/recall split)
-  import_misp_actors.py              ← additive MISP Galaxy actor-table expansion
+  update-locks.sh          ← rebuilds the lock files
+  build_actor_identities.py, import_misp_actors.py  ← rebuild the actor table
 
-docs/
-  SIGMA_RATE_LIMITS.md               ← Sigma architecture docs
-  SCHEDULED_UPDATES.md               ← Cron/launchd automation setup
-  SECURITY_AUDIT_2026-06.md          ← Security audit documentation
-  NEW_SOURCE_CHECKLIST.md            ← checklist for adding a new collector
-
-tests/                               ← offline test suite (hermetic: no network, no real keys, no real user dirs)
+docs/                      ← scheduled updates, Sigma details, source checklist, 2026 audit
+tests/                     ← offline test suite (no network, no real keys, no real user folders)
 ```
+
+**Confidence.** HIGH means two or more independent kinds of source agree. MEDIUM means one of MITRE ATT&CK or CISA says so alone. LOW is everything else. ATT&CK and MISP Galaxy count as one, because Galaxy builds on ATT&CK. Most techniques are therefore MEDIUM.
 
 The two ideas to know before changing anything: **identity vs recall** (`--actor` resolves by exact match against `identity_names`; looser `recall_aliases` only decide whether a document mentions an actor) and **failures are never cached** (only a definitive "the source has nothing" is). Both are enforced by tests.
 
@@ -801,7 +787,7 @@ pytest tests/test_stix_reporter.py -v         # STIX only
 pytest tests/test_security_hardening.py -v    # security hardening
 ```
 
-All tests run fully offline and need no API keys. `tests/conftest.py` is hermetic: it clears every THEORY and API-key environment variable, disables `.env` loading, points `THEORY_HOME` at a temp directory and runs each test in a temp working directory, so a key in your own shell or `.env` cannot change what a test exercises and a test run cannot touch your real caches or graph. The suite needs the development packages (`pip install --require-hashes -r requirements/dev.lock`), and lint is just `ruff check .`.
+All tests run fully offline and need no API keys. `tests/conftest.py` is hermetic: it clears every THEORY and API-key environment variable, disables `.env` loading, points `THEORY_HOME` at a temp directory and runs each test in a temp working directory, so your own keys cannot change what a test exercises and a test run cannot touch your real caches or graph. The suite needs the development packages (`pip install --require-hashes -r requirements/dev.lock`), and lint is just `ruff check .`.
 
 Run it on Python 3.11 as well as your newest interpreter: 3.11 is the supported floor and rejects syntax newer versions accept.
 
@@ -809,16 +795,18 @@ Run it on Python 3.11 as well as your newest interpreter: 3.11 is the supported 
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.11 or newer. The tests run on 3.11 to 3.14
+- git, for the Sigma and YARA rules
+- macOS, Linux or Windows. `setup.sh` is for macOS and Linux; the automated tests run on Linux
 - Dependencies installed from `requirements/app.lock`, which covers the web UI and rule testing too. pip refuses any package that does not match its recorded hash. To choose your own versions instead, use `pip install -e ".[serve,detect]"`
 - ATT&CK bundle, downloaded by `./setup.sh` or `theory --update-bundles`
-- API keys: see `.env.example` for the full list with registration links — only `OTX_API_KEY` is needed for the default-plus-community experience; 13 of the 20 sources need no key at all
+- API keys: none needed to start. `theory setup` lists each one, what it adds and where to get it. `OTX_API_KEY` and `ABUSECH_API_KEY`, both free, add the most indicators
 
 ---
 
 ## Contributing
 
-See `CONTRIBUTING.md` for the full guide. Quick reference:
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide. Quick reference:
 
 **Adding a new actor** — edit `theory/data/actors.yaml` and add a new entry. Names that `--actor` should resolve go in `identity_names`; see [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-new-actor-easiest-contribution) for the schema and rules.
 
@@ -826,13 +814,13 @@ See `CONTRIBUTING.md` for the full guide. Quick reference:
 
 **Adding a vendor feed** — edit `theory/data/feeds.yaml` and add to the `sources` list (RSS or sitemap).
 
-**Reporting issues** — `github.com/threatcraft-co/theory/issues`
+**Reporting issues** — [open an issue](https://github.com/threatcraft-co/theory/issues). Report security problems privately instead: see [SECURITY.md](SECURITY.md).
 
 ---
 
 ## Legal
 
-THEORY aggregates publicly available third-party data. See `DISCLAIMER.md` and `LEGAL.md` for full terms.
+THEORY aggregates publicly available third-party data. See [DISCLAIMER.md](DISCLAIMER.md) and [LEGAL.md](LEGAL.md) for full terms, and [CREDITS.md](CREDITS.md) for the data, libraries and AI assistance behind it.
 
 ---
 
